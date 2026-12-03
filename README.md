@@ -82,6 +82,13 @@ node app
 2. 在 `config/config/milky.yaml` 的 `accounts` 中填入 endpoint 与 token（首次启动会自动生成该文件）
 3. 重启本体，日志出现「Milky(milky) 已连接」即为成功
 
+**QQ 官方机器人**（开放平台，非普通 QQ 号登录，不需要扫码）：
+
+1. 打开 QQ 机器人开放平台 https://q.qq.com 创建机器人应用（需审核），在管理端「开发设置」页拿到 AppID 和 AppSecret
+2. 在 `config/config/qqbot.yaml` 的 `accounts` 中填入 appid 与 secret（首次启动会自动生成该文件），首次运行也可通过登录菜单直接生成
+3. 重启本体，日志出现「QQ官方机器人(xxx) 已连接」即为成功
+4. 机器人需在平台上「上线」并添加进群/频道才会收到消息；群聊里需 @机器人 触发，命令形式如「#@帮助」
+
 ## Web 管理面板
 
 本体自带管理面板，默认开启，浏览器访问 `http://127.0.0.1:25527/panel/`（本体的 HTTP 服务端口）。
