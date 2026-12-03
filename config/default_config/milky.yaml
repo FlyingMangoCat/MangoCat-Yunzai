@@ -1,0 +1,7 @@
+# Milky 协议端适配器配置
+# 协议端（Lagrange.Milky / Yogurt 等任一实现）负责登录 QQ 并提供 Milky 标准服务，
+# 本体作为客户端主动连接，无需反向 WS
+# endpoint 填 http:// 或 ws:// 均可，token 是协议端配置的 access_token
+accounts:
+  - endpoint:
+    token:
