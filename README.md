@@ -68,11 +68,19 @@ node app
 
 ## 协议端接入
 
-除内置 icqq 外，支持通过 OneBotv11 适配器接入 NapCat、LLOneBot、Lagrange 等协议端：
+除内置 icqq 外，支持接入以下协议端：
+
+**OneBotv11**（NapCat、LLOneBot、Lagrange 等）：
 
 1. 在协议端配置反向 WebSocket（reverse WS），地址填 `ws://127.0.0.1:25527/OneBotv11`（端口为本体 HTTP 服务端口，见 `config/server.yaml`）
 2. 若在 `config/server.yaml` 的 `auth` 中配置了鉴权，需在协议端填入对应的 access token
 3. 重启本体的同时启动协议端，看到连接成功日志即可
+
+**Milky**（Lagrange.Milky、Yogurt 等任一 Milky v1 协议端）：
+
+1. 部署并登录 Milky 协议端，开启其 HTTP 服务，记下监听地址与 access token
+2. 在 `config/config/milky.yaml` 的 `accounts` 中填入 endpoint 与 token（首次启动会自动生成该文件）
+3. 重启本体，日志出现「Milky(milky) 已连接」即为成功
 
 ## Web 管理面板
 
