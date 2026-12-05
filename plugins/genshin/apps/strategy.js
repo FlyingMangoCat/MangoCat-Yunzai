@@ -24,7 +24,7 @@ export class strategy extends plugin {
       priority: 500,
       rule: [
         {
-          reg: "^#?(更新)?\\S+攻略([1-4])?$",
+          reg: "^#?(更新)?\\S+攻略([1-7])?$",
           fnc: "strategy",
         },
         {
@@ -32,7 +32,7 @@ export class strategy extends plugin {
           fnc: "strategy_help",
         },
         {
-          reg: "^#?设置默认攻略([1-4])?$",
+          reg: "^#?设置默认攻略([1-7])?$",
           fnc: "strategy_setting",
         },
       ],
@@ -46,17 +46,23 @@ export class strategy extends plugin {
       "https://bbs-api.mihoyo.com/post/wapi/getPostFullInCollection?&gids=2&order_type=2&collection_id=";
     this.collection_id = [
       [],
-      // 来源：西风驿站
-      [839176, 839179, 839181, 1180811],
+      // 来源：西风驿站（火/水/冰/风/雷/岩/草 角色图鉴系列）
+      [2319292, 2319293, 2319294, 2319295, 2319296, 2319298, 2319299],
       // 来源：原神观测枢
       [813033],
       // 来源：派蒙喵喵屋
       [341284],
       // 来源：OH是姜姜呀(需特殊处理)
       [341523],
+      // 来源：曉K
+      [1582613],
+      // 来源：坤易
+      [22148],
+      // 来源：婧枫赛赛
+      [1812949],
     ];
 
-    this.source = ["西风驿站", "原神观测枢", "派蒙喵喵屋", "OH是姜姜呀"];
+    this.source = ["西风驿站", "原神观测枢", "派蒙喵喵屋", "OH是姜姜呀", "曉K", "坤易", "婧枫赛赛"];
 
     this.oss =
       "?x-oss-process=image//resize,s_1200/quality,q_90/auto-orient,0/interlace,1/format,jpg";
@@ -68,7 +74,7 @@ export class strategy extends plugin {
       fs.mkdirSync(this.path);
     }
     /** 初始化子目录 */
-    for (let subId of [1, 2, 3, 4]) {
+    for (let subId of [1, 2, 3, 4, 5, 6, 7]) {
       let path = this.path + "/" + subId;
       if (!fs.existsSync(path)) {
         fs.mkdirSync(path);
@@ -78,7 +84,7 @@ export class strategy extends plugin {
 
   /** #心海攻略 */
   async strategy() {
-    let match = /^#?(更新)?(\S+)攻略([1-4])?$/.exec(this.e.msg);
+    let match = /^#?(更新)?(\S+)攻略([1-7])?$/.exec(this.e.msg);
 
     // let isUpdate = !!this.e.msg.includes('更新')
     let isUpdate = !!match[1];
@@ -91,7 +97,7 @@ export class strategy extends plugin {
 
     /** 主角特殊处理 */
     if (["10000005", "10000007", "20000000"].includes(String(role.roleId))) {
-      let travelers = ["风主", "岩主", "雷主", "草主"];
+      let travelers = ["风主", "岩主", "雷主", "草主", "水主"];
       if (!travelers.includes(role.alias)) {
         let msg = "请选择：";
         for (let sub of travelers) {
@@ -120,23 +126,23 @@ export class strategy extends plugin {
   /** #攻略帮助 */
   async strategy_help() {
     await this.e.reply(
-      "攻略帮助:\n#心海攻略[1234]\n#更新早柚攻略[1234]\n#设置默认攻略[1234]\n示例: 心海攻略4\n\n攻略来源:\n1——西风驿站\n2——原神观测枢\n3——派蒙喵喵屋\n4——OH是姜姜呀",
+      "攻略帮助:\n#心海攻略[1234567]\n#更新早柚攻略[1234567]\n#设置默认攻略[1234567]\n示例: 心海攻略4\n\n攻略来源:\n1——西风驿站\n2——原神观测枢\n3——派蒙喵喵屋\n4——OH是姜姜呀\n5——曉K\n6——坤易\n7——婧枫赛赛(角色配队一图流)",
     );
   }
 
   /** #设置默认攻略1 */
   async strategy_setting() {
-    let match = /^#?设置默认攻略([1-4])?$/.exec(this.e.msg);
+    let match = /^#?设置默认攻略([1-7])?$/.exec(this.e.msg);
     let set = "./plugins/genshin/config/mys.set.yaml";
     let config = fs.readFileSync(set, "utf8");
     let num = Number(match[1]);
     if (isNaN(num)) {
       await this.e.reply(
-        "默认攻略设置方式为: \n#设置默认攻略[1234] \n 请增加数字1-4其中一个",
+        "默认攻略设置方式为: \n#设置默认攻略[1234567] \n 请增加数字1-7其中一个",
       );
       return;
     }
-    config = config.replace(/defaultSource: [1-4]/g, "defaultSource: " + num);
+    config = config.replace(/defaultSource: [1-7]/g, "defaultSource: " + num);
     fs.writeFileSync(set, config, "utf8");
 
     await this.e.reply("默认攻略已设置为: " + match[1]);
