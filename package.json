@@ -59,15 +59,5 @@
     "#yunzai": "./lib/index.js",
     "#liulian": "./plugins/liulian-plugin/components/index.js",
     "#liulian.models": "./plugins/liulian-plugin/model/liulianModels.js"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "canvas",
-      "nodejieba",
-      "puppeteer",
-      "sharp",
-      "sqlite3",
-      "ssh2"
-    ]
   }
 }
