@@ -113,13 +113,18 @@ export class strategy extends plugin {
 
     this.sfPath = `${this.path}/${group}/${role.name}.jpg`;
 
+    let button = [];
+    for (const i of [1, 2, 3, 4, 5, 6, 7])
+      button.push({ text: String(i), callback: `#${role.name}攻略${i}` });
+    button = segment.button(button);
+
     if (fs.existsSync(this.sfPath) && !isUpdate) {
-      await this.e.reply(segment.image(`file://${this.sfPath}`));
+      await this.e.reply([segment.image(`file://${this.sfPath}`), button]);
       return;
     }
 
     if (await this.getImg(role.name, group)) {
-      await this.e.reply(segment.image(`file://${this.sfPath}`));
+      await this.e.reply([segment.image(`file://${this.sfPath}`), button]);
     }
   }
 
