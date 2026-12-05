@@ -225,7 +225,7 @@ export class gcLog extends plugin {
       return true;
     }
 
-    if (!this.e.file) {
+    if (!this.e.file && !/https?:\/\//.test(this.e.msg)) {
       await this.e.reply("请发送Json文件");
       return true;
     }

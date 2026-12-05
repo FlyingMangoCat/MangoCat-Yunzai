@@ -420,11 +420,7 @@ export default class Ledger extends base {
       return Number(item.year) * 100 + Number(item.month);
     });
 
-    let groupBy = lodash(NoteData)
-      .map("month_data")
-      .map("group_by")
-      .flatMap()
-      .value();
+    let groupBy = NoteData.flatMap((i) => i.month_data.group_by);
 
     let pieData = {};
     for (let val of groupBy) {
