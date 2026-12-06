@@ -1,3 +1,10 @@
+ # 3.3.1
+
+ * 加固：依赖安全漏洞批量清理ⁿᵉʷ
+   * 升级 ws ^8.23.1、axios ^1.22.0、image-size ^2.3.0
+   * 通过 pnpm overrides 将 tar、undici、follow-redirects、qs、js-yaml、body-parser、basic-ftp、systeminformation、ip-address、brace-expansion、semver、ssri、ini、probe-image-size、uuid 等间接依赖统一顶到修复版
+   * Dependabot 高危/严重告警 100 → 6（剩余为无官方补丁或不便跨大版本升级者）
+
  # 3.3.0
 
  * 新增：QQ 官方机器人适配器ⁿᵉʷ
