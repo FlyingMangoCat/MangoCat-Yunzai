@@ -12,6 +12,13 @@ const { exec, execSync } = require("child_process");
 let uping = false;
 
 /**
+ * 可再生锁文件名单：本地 pnpm/npm 安装会重写这些文件造成漂移，
+ * 与远端依赖提交撞车是更新流程最常见的 stash pop 冲突来源；
+ * 冲突时取更新后版本丢弃本地漂移，重新安装即可再生
+ */
+const LOCK_FILES = ["pnpm-lock.yaml", "package-lock.json", "yarn.lock", "npm-shrinkwrap.json"];
+
+/**
  * 内置更新源表：本体与 liulian-plugin 各有 Gitee/GitCode 两个公开镜像，
  * 作为台账缓存缺失时的兜底候选；主候选来自台账收录地址（见 ledgerCandidates）
  */
@@ -116,7 +123,7 @@ export class update extends plugin {
    * pull 前暂存本地未提交改动（含插件清洗产生的修改）
    * 目的：工作区有改动时 git pull 会被拒绝,用 stash 暂存而非 commit——
    * 更新只应拉代码,不应在插件仓库里产生任何提交;
-   * pull 成功后 stash pop 把改动放回,合并冲突时保留 stash 由用户自行处理。
+   * pull 成功后 stash pop 把改动放回,冲突时锁文件自动取更新后版本解决,其余冲突保留 stash。
    * 仅处理有 .git 的独立仓库目录，主仓库跟踪的插件（无 .git）跳过。
    * @param {string} plugin 插件名（空=更新本体主仓库）
    * @returns {Promise<boolean>} 是否执行了 stash
@@ -141,7 +148,9 @@ export class update extends plugin {
   }
 
   /**
-   * pull 后恢复 preCommit 暂存的本地改动;冲突时保留 stash 不丢弃
+   * pull 后恢复 preCommit 暂存的本地改动;
+   * 冲突时若未合并文件全部是可再生锁文件，自动取更新后版本解决并弹出 stash；
+   * 其余冲突保留 stash 不丢弃
    */
   async postRestore(plugin = "") {
     try {
@@ -152,6 +161,7 @@ export class update extends plugin {
       if (top.error || !/更新前暂存/.test(top.stdout)) return;
       const ret = await this.execSync(`git -C "${dir}" stash pop`);
       if (ret.error) {
+        if (await this.resolveLockfileConflicts(dir, plugin)) return;
         logger.mark(`[更新] ${plugin || "本体"} 恢复暂存改动有冲突，已保留在 stash，可自行处理：git -C ${dir} stash pop`);
         return;
       }
@@ -159,6 +169,29 @@ export class update extends plugin {
     } catch (err) {
       logger.debug(`[更新] ${plugin || "本体"} 恢复暂存改动失败：${err.message}`);
     }
+  }
+
+  /**
+   * pop 冲突时检查未合并文件:全部属于可再生锁文件才自动解决——
+   * checkout HEAD 同时清掉索引未合并项和工作区冲突标记，取 pull 后版本；
+   * 此时 stash 内容除被有意丢弃的锁文件漂移外均已放回，弹出栈顶备份，
+   * 避免未合并状态残留导致下一次 pull 报 unmerged files
+   * @returns {Promise<boolean>} 是否已自动解决
+   */
+  async resolveLockfileConflicts(dir, plugin) {
+    const unmerged = await this.execSync(`git -C "${dir}" diff --name-only --diff-filter=U`);
+    if (unmerged.error || !unmerged.stdout.trim()) return false;
+    const files = unmerged.stdout.trim().split("\n").map((f) => f.trim());
+    if (files.some((f) => !LOCK_FILES.includes(f))) return false;
+    const resolve = await this.execSync(`git -C "${dir}" checkout HEAD -- ${files.map((f) => `"${f}"`).join(" ")}`);
+    if (resolve.error) return false;
+    const drop = await this.execSync(`git -C "${dir}" stash drop stash@{0}`);
+    if (drop.error) {
+      logger.mark(`[更新] ${plugin || "本体"} 已取更新后版本解决锁文件冲突，stash 备份未弹出，可自行清理：git -C ${dir} stash list`);
+      return true;
+    }
+    logger.mark(`[更新] ${plugin || "本体"} 锁文件冲突已取更新后版本自动解决（本地锁文件漂移已丢弃，重新安装依赖即可再生）`);
+    return true;
   }
 
   async getBranch(plugin = "") {

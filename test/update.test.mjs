@@ -397,6 +397,8 @@ test("postRestore preserves the stash on pop conflict and never drops it", async
       if (command.endsWith(" stash list -n 1")) return ok(`${stash[0]}\n`);
       if (command.endsWith(" stash pop"))
         return fail("CONFLICT: local changes overlap");
+      if (command.endsWith(" diff --name-only --diff-filter=U"))
+        return ok();
       return null;
     },
   });
@@ -404,6 +406,61 @@ test("postRestore preserves the stash on pop conflict and never drops it", async
   assert.deepEqual(stash, ["stash@{0}: WIP on main: 更新前暂存"]);
   assert.equal(
     h.calls.some((call) => call.command.includes("stash drop")),
+    false,
+  );
+  assert.ok(h.logs.mark.some((message) => message.includes("已保留在 stash")));
+});
+
+test("postRestore auto-resolves a pop conflict that only touches lockfiles", async (t) => {
+  const root = fixture(t);
+  fs.mkdirSync(path.join(root, ".git"));
+  const stash = ["stash@{0}: WIP on main: 更新前暂存"];
+  const h = await loadUpdate(t, root, {
+    handler(command) {
+      if (command.endsWith(" stash list -n 1")) return ok(`${stash[0]}\n`);
+      if (command.endsWith(" stash pop"))
+        return fail("CONFLICT (content): Merge conflict in pnpm-lock.yaml");
+      if (command.endsWith(" diff --name-only --diff-filter=U"))
+        return ok("pnpm-lock.yaml\n");
+      if (command.includes(" checkout HEAD -- "))
+        return ok();
+      if (command.endsWith(" stash drop stash@{0}")) {
+        stash.shift();
+        return ok("Dropped refs/stash@{0}\n");
+      }
+      return null;
+    },
+  });
+  await h.createUpdate().postRestore();
+  assert.deepEqual(stash, []);
+  assert.ok(
+    h.calls.some((call) => call.command.includes('checkout HEAD -- "pnpm-lock.yaml"')),
+  );
+  assert.ok(h.logs.mark.some((message) => message.includes("锁文件冲突已取更新后版本自动解决")));
+});
+
+test("postRestore keeps the stash when a pop conflict touches non-lockfile files", async (t) => {
+  const root = fixture(t);
+  fs.mkdirSync(path.join(root, ".git"));
+  const stash = ["stash@{0}: WIP on main: 更新前暂存"];
+  const h = await loadUpdate(t, root, {
+    handler(command) {
+      if (command.endsWith(" stash list -n 1")) return ok(`${stash[0]}\n`);
+      if (command.endsWith(" stash pop"))
+        return fail("CONFLICT: local changes overlap");
+      if (command.endsWith(" diff --name-only --diff-filter=U"))
+        return ok("pnpm-lock.yaml\npackage.json\n");
+      return null;
+    },
+  });
+  await h.createUpdate().postRestore();
+  assert.deepEqual(stash, ["stash@{0}: WIP on main: 更新前暂存"]);
+  assert.equal(
+    h.calls.some((call) => call.command.includes(" checkout HEAD -- ")),
+    false,
+  );
+  assert.equal(
+    h.calls.some((call) => call.command.includes(" stash drop")),
     false,
   );
   assert.ok(h.logs.mark.some((message) => message.includes("已保留在 stash")));
