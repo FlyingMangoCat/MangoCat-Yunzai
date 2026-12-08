@@ -47,12 +47,13 @@ function coreFixture(accounts = []) {
 
 function oneBotFixture() {
   const fixture = coreFixture()
-  const adapter = evaluate("plugins/adapter/OneBotv11.js", {
+  const OneBotv11Adapter = evaluate("plugins/adapter/OneBotv11.js", {
     Bot: fixture.Bot, cfg: fixture.cfg, path, logger, ulid: () => "mock-echo",
   }, "OneBotv11Adapter")
+  const adapter = new OneBotv11Adapter()
   const calls = []
-  // 只有 API 传输被替换，connect、picker 和成员信息仍走生产实现。
-  adapter.sendApi = async (data, ws, action, params = {}) => {
+  // 只有 openapi 传输被替换，账号注册、picker 和成员信息仍走生产实现。
+  adapter.callApi = async (data, ws, action, params = {}) => {
     calls.push({ self_id: data.self_id, action, params })
     switch (action) {
       case "get_login_info": return { data: { user_id: data.self_id, nickname: data.self_id } }
@@ -175,9 +176,11 @@ for (const kind of ["friend", "group"]) {
   test(`flat file bridge reaches OneBot ${kind} upload API`, async () => {
     const { core, Bot, adapter, calls } = oneBotFixture()
     const data = { self_id: "B", user_id: "u", group_id: "g" }
-    await adapter.connect(data, {})
-    const send = kind === "friend" ? "sendFriendMsg" : "sendGroupMsg"
-    const peer = { sendMsg: msg => adapter[send](data, msg) }
+    await adapter.registerBot(data, {})
+    const send = kind === "friend"
+      ? msg => adapter.sendToFriend(data, msg)
+      : msg => adapter.sendToGroup(data, msg)
+    const peer = { sendMsg: send }
     const event = { self_id: "B", [kind]: peer }
     core.prepareEvent(event)
     calls.length = 0
@@ -202,7 +205,7 @@ const atCases = [
 for (const [input, expected] of atCases) {
   test(`OneBot at boundary ${JSON.stringify(input)} -> ${expected}`, async () => {
     const { adapter } = oneBotFixture()
-    const [[output]] = await adapter.makeMsg(structuredClone(input))
+    const [output] = (await adapter.buildMessage(structuredClone(input))).segments
     assert.equal(output.data.qq, expected)
   })
 }
@@ -210,9 +213,9 @@ for (const [input, expected] of atCases) {
 test("channel at preserves tiny ID and sends through channel API", async () => {
   const { adapter, calls } = oneBotFixture()
   const data = { self_id: "B", guild_id: "guild", channel_id: "channel" }
-  await adapter.connect(data, {})
+  await adapter.registerBot(data, {})
   calls.length = 0
-  await adapter.sendGuildMsg(data, segment.at("9007199254740993"))
+  await adapter.sendToGuild(data, segment.at("9007199254740993"))
   assert.equal(calls[0].action, "send_guild_channel_msg")
   assert.equal(calls[0].params.message[0].data.qq, "9007199254740993")
   assert.equal(calls[0].params.message[0].data.id, "9007199254740993")
@@ -288,8 +291,8 @@ test("OneBot import installs no preferred-account global shim", () => {
 
 test("connected account member info uses its own API and global Proxy still follows preference", async () => {
   const { core, Bot, adapter, calls } = oneBotFixture()
-  await adapter.connect({ self_id: "A" }, {})
-  await adapter.connect({ self_id: "B" }, {})
+  await adapter.registerBot({ self_id: "A" }, {})
+  await adapter.registerBot({ self_id: "B" }, {})
   calls.length = 0
   for (const self_id of ["A", "B"]) {
     const info = await Bot[self_id].getGroupMemberInfo("g", "u")
