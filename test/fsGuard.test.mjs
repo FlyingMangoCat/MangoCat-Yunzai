@@ -265,6 +265,9 @@ function assertBlock (result, options = {}) {
 
 const positiveCases = [
   ['gamepush-plugin', 'data/GamePush-Plugin.db.download'],
+  // sophon 快照：原子写临时文件后 rename 回写（model/sophon.js writeState）
+  ['gamepush-plugin', 'data/GamePush-Plugin/sophon/ys.json.194203.tmp'],
+  ['gamepush-plugin', 'data/GamePush-Plugin/sophon/ys.json'],
   ['xiaofei-plugin', 'data/html/xiaofei-plugin/music_list/list.png'],
   ['meme-plugin', 'data/meme-plugin/list_cache/list.json'],
   ['meme-plugin', 'data/meme-plugin/preview_cache/preview.png'],
@@ -291,6 +294,8 @@ const backupCases = [
   ['gamepush-plugin', 'data/gamepush-plugin/update.tmp'],
   ['gamepush-plugin', 'data/GamePush-Plugin.db.download.old'],
   ['gamepush-plugin', 'data/GamePush-Plugin.db.download/keep'],
+  // 目录前缀豁免不扩大：父目录近似名不豁免
+  ['gamepush-plugin', 'data/GamePush-Plugin/sophon-backup/ys.json'],
   ['liulian-plugin', 'data/randomQA-backup/123456789.txt'],
   ['liulian-plugin', 'data/randomQA.db'],
   ['san-plugin', 'data/San/face/userface.json'],
@@ -472,6 +477,16 @@ for (const method of ['renameSync', 'rename', 'promises.rename']) {
       caller: 'gamepush-plugin',
       rel: 'data/GamePush-Plugin.db.download',
       destRel: 'data/GamePush-Plugin.db.download.old',
+      method,
+    }), { destExists: true, expectAllowLog: false })
+  })
+
+  test(`sophon snapshot allows ${method} for atomic write temp and snapshot file`, () => {
+    assertAllow(runCase({
+      name: `${method}-sophon-snapshot`,
+      caller: 'gamepush-plugin',
+      rel: 'data/GamePush-Plugin/sophon/ys.json.194203.tmp',
+      destRel: 'data/GamePush-Plugin/sophon/ys.json',
       method,
     }), { destExists: true, expectAllowLog: false })
   })
