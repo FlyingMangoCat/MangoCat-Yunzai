@@ -15,8 +15,11 @@ import crypto from "node:crypto"
 import fetch from "node-fetch"
 import { MysUserDB, UserDB } from "../db/index.js"
 
-// 用 stoken 换新 cookie_token 的接口(passport 通道,与扫码登录一致)
-const API_GET_COOKIE = "https://passport-api.mihoyo.com/account/auth/api/getCookieAccountInfoBySToken"
+// stoken 换票接口（dst_token_type: 2=ltoken_v2 / 4=cookie_token_v2）
+// 老的 getLTokenBySToken / getCookieAccountInfoBySToken 已废弃，固定返回 -464
+const API_EXCHANGE = "https://passport-api.mihoyo.com/account/ma-cn-session/app/exchange"
+const EXCHANGE_APP_VERSION = "2.106.2"
+const EXCHANGE_PASSPORT_VERSION = "2.44.0"
 
 function randomString(n) {
   return lodash.sampleSize(
@@ -30,6 +33,49 @@ function ds(data) {
   const r = randomString(6)
   const h = crypto.createHash("md5").update(`salt=JwYDpKvLj6MrMqqYU6jTKF17KNO2PXoS&t=${t}&r=${r}&b=${data}&q=`).digest("hex")
   return `${t},${r},${h}`
+}
+
+// 换票请求的设备指纹（模块级固定，同一次会话保持一致）
+const EXCHANGE_DEVICE_ID = randomString(32).toUpperCase()
+const EXCHANGE_LIFECYCLE_ID = crypto.randomBytes(5).toString("hex")
+
+/**
+ * 用 v2 stoken 换取 ltoken_v2 / cookie_token_v2
+ * @param {string} stoken v2_ 开头的 stoken
+ * @param {string} mid 账号 mid（v2 票据换票必传，否则接口无法校验）
+ * @param {2|4} dstTokenType 2=ltoken_v2，4=cookie_token_v2
+ */
+async function exchangeToken(stoken, mid, dstTokenType) {
+  const body = JSON.stringify({
+    dst_token_type: dstTokenType,
+    src_token: { token: stoken, token_type: 1 },
+    mid,
+  })
+  try {
+    const res = await fetch(API_EXCHANGE, {
+      method: "post",
+      body,
+      headers: {
+        "content-type": "application/json",
+        DS: ds(body),
+        "User-Agent": `Mozilla/5.0 (Linux; Android 12; Unspecified Device) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/103.0.5060.129 Mobile Safari/537.36 miHoYoBBS/${EXCHANGE_APP_VERSION}`,
+        "x-rpc-app_version": EXCHANGE_APP_VERSION,
+        "x-rpc-client_type": "2",
+        "x-rpc-app_id": "bll8iq97cem8",
+        "x-rpc-device_id": EXCHANGE_DEVICE_ID,
+        "x-rpc-device_name": "Mihoyo Capture",
+        "x-rpc-device_model": "Mi 14",
+        "x-rpc-game_biz": "bbs_cn",
+        "x-rpc-sdk_version": EXCHANGE_PASSPORT_VERSION,
+        "x-rpc-account_version": EXCHANGE_PASSPORT_VERSION,
+        "x-rpc-lifecycle_id": EXCHANGE_LIFECYCLE_ID,
+      },
+    })
+    return await res.json()
+  } catch (err) {
+    logger.error("[刷新ck] exchange 请求异常:", err)
+    return null
+  }
 }
 
 const tables = {
@@ -567,50 +613,34 @@ export default class MysUser extends BaseModel {
     let stuid = sParam.stuid || this.ltuid
     let mid = sParam.mid || ""
 
-    // stoken 换新 cookie_token
-    let cookieToken = ""
-    try {
-      let url = `${API_GET_COOKIE}?stoken=${stoken}&uid=${stuid}` + (mid ? `&mid=${mid}` : "")
-      let res = await (
-        await fetch(url, {
-          headers: {
-            "x-rpc-app_version": "2.104.0",
-            DS: ds(""),
-            "Content-Type": "application/json",
-            Accept: "application/json",
-            "x-rpc-game_biz": "bbs_cn",
-            "x-rpc-sys_version": "12",
-            "x-rpc-device_id": randomString(16),
-            "x-rpc-device_fp": randomString(13),
-            "x-rpc-device_name": randomString(16),
-            "x-rpc-device_model": randomString(16),
-            "x-rpc-app_id": "bll8iq97cem8",
-            "x-rpc-client_type": "2",
-            "User-Agent": "Hyperion/550 CFNetwork/3860.500.112 Darwin/25.4.0",
-            Cookie: stokenCookie,
-          },
-        })
-      ).json()
-      logger.mark(`[刷新ck] 换cookie_token ltuid:${this.ltuid} retcode:${res.retcode}`)
-      if (res.retcode === 0 && res.data?.cookie_token) {
-        cookieToken = res.data.cookie_token
-      } else {
-        return { ok: false, msg: res.message || "换取cookie_token失败" }
-      }
-    } catch (err) {
-      logger.error(`[刷新ck] 请求异常 ltuid:${this.ltuid}`, err)
-      return { ok: false, msg: "请求异常" }
+    // v2 票据换票必须携带 mid
+    if (stoken.startsWith("v2_") && !mid) {
+      return { ok: false, msg: "缺少 mid，无法刷新 v2 票据" }
     }
 
-    // 拼新 ck 并更新(ltoken 用 stoken 代位,与扫码登录一致)
+    // stoken 换 ltoken_v2 / cookie_token_v2
+    const ltRes = await exchangeToken(stoken, mid, 2)
+    logger.mark(`[刷新ck] 换 ltoken_v2 ltuid:${this.ltuid} retcode:${ltRes?.retcode}`)
+    const ltoken = ltRes?.data?.token?.token
+    if (Number(ltRes?.retcode) !== 0 || !ltoken) {
+      return { ok: false, msg: ltRes?.message || "换取 ltoken_v2 失败" }
+    }
+
+    const ctRes = await exchangeToken(stoken, mid, 4)
+    logger.mark(`[刷新ck] 换 cookie_token_v2 ltuid:${this.ltuid} retcode:${ctRes?.retcode}`)
+    const cookieToken = ctRes?.data?.token?.token
+    if (Number(ctRes?.retcode) !== 0 || !cookieToken) {
+      return { ok: false, msg: ctRes?.message || "换取 cookie_token_v2 失败" }
+    }
+
+    // 拼新 ck 并更新（v2 字段，与扫码登录一致）
     let ck = [
-      `ltoken=${stoken}`,
-      `ltuid=${stuid}`,
-      `cookie_token=${cookieToken}`,
-      `account_id=${stuid}`,
+      `account_mid_v2=${mid}`,
+      `cookie_token_v2=${cookieToken}`,
+      `ltoken_v2=${ltoken}`,
+      `ltmid_v2=${mid}`,
       `stoken=${stoken}`,
       `stuid=${stuid}`,
-      mid ? `mid=${mid}` : "",
     ].filter(Boolean).join(";")
     this.setCkData({ ck, stoken: stokenCookie })
     await this.save()
