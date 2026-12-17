@@ -633,8 +633,9 @@ export default class MysUser extends BaseModel {
       return { ok: false, msg: ctRes?.message || "换取 cookie_token_v2 失败" }
     }
 
-    // 拼新 ck 并更新（v2 字段，与扫码登录一致）
+    // 拼新 ck 并更新（v2 字段 + 老 ltoken，与扫码登录一致）
     let ck = [
+      `ltoken=${ltoken}`,
       `account_mid_v2=${mid}`,
       `cookie_token_v2=${cookieToken}`,
       `ltoken_v2=${ltoken}`,

@@ -333,8 +333,9 @@ export class miHoYoLogin extends plugin {
 
     // 拼接 MangoCat bing() 的 v2 分支能识别的 ck 字符串
     // account_mid_v2 为 v2 绑定必带字段，缺失会被判绑定失败
-    // 格式: account_mid_v2=xxx;cookie_token_v2=xxx;ltoken_v2=xxx;ltmid_v2=xxx;[login_ticket=xxx;][stoken=xxx;stuid=xxx;]
+    // 格式: ltoken=xxx;account_mid_v2=xxx;cookie_token_v2=xxx;ltoken_v2=xxx;ltmid_v2=xxx;[login_ticket=xxx;][stoken=xxx;stuid=xxx;]
     const ckParts = [
+      `ltoken=${ltoken}`,
       `account_mid_v2=${mid}`,
       `cookie_token_v2=${cookieToken}`,
       `ltoken_v2=${ltoken}`,
