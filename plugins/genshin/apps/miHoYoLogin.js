@@ -10,8 +10,11 @@ import { MysUserDB } from "../model/db/index.js";
 // 扫码登录 API 端点（米哈游 App 通道）
 const API_CREATE = "https://passport-api.mihoyo.com/account/ma-cn-passport/app/createQRLogin";
 const API_QUERY = "https://passport-api.mihoyo.com/account/ma-cn-passport/app/queryQRLoginStatus";
-// 用 stoken 换 cookie_token 的接口
-const API_GET_COOKIE = "https://passport-api.mihoyo.com/account/auth/api/getCookieAccountInfoBySToken";
+// stoken 换票接口（dst_token_type: 2=ltoken_v2 / 4=cookie_token_v2）
+// 老的 getLTokenBySToken / getCookieAccountInfoBySToken 已废弃，固定返回 -464
+const API_EXCHANGE = "https://passport-api.mihoyo.com/account/ma-cn-session/app/exchange";
+const EXCHANGE_APP_VERSION = "2.106.2";
+const EXCHANGE_PASSPORT_VERSION = "2.44.0";
 
 // 公钥（用于加密 login_ticket 密码等字段）
 const publicKey = `-----BEGIN PUBLIC KEY-----
@@ -67,32 +70,47 @@ function appRequest(url, { data, device_id }) {
   });
 }
 
-// passport 通用请求（Hyperion 风格）
-// 无 data 时默认 GET（不设 method），有 data 时 POST
-function request(url, { data, aigis, cookie } = {}) {
-  const opts = {};
-  if (data) {
-    opts.method = "post";
-    opts.body = JSON.stringify(data);
+// 换票请求的设备指纹（模块级固定，同一次会话保持一致）
+const EXCHANGE_DEVICE_ID = randomString(32).toUpperCase();
+const EXCHANGE_LIFECYCLE_ID = crypto.randomBytes(5).toString("hex");
+
+/**
+ * 用 v2 stoken 换取 ltoken_v2 / cookie_token_v2
+ * @param {string} stoken v2_ 开头的 stoken
+ * @param {string} mid 账号 mid（v2 票据换票必传，否则接口无法校验）
+ * @param {2|4} dstTokenType 2=ltoken_v2，4=cookie_token_v2
+ */
+async function exchangeToken(stoken, mid, dstTokenType) {
+  const body = JSON.stringify({
+    dst_token_type: dstTokenType,
+    src_token: { token: stoken, token_type: 1 },
+    mid,
+  });
+  try {
+    const res = await fetch(API_EXCHANGE, {
+      method: "post",
+      body,
+      headers: {
+        "content-type": "application/json",
+        DS: ds(body),
+        "User-Agent": `Mozilla/5.0 (Linux; Android 12; Unspecified Device) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/103.0.5060.129 Mobile Safari/537.36 miHoYoBBS/${EXCHANGE_APP_VERSION}`,
+        "x-rpc-app_version": EXCHANGE_APP_VERSION,
+        "x-rpc-client_type": "2",
+        "x-rpc-app_id": "bll8iq97cem8",
+        "x-rpc-device_id": EXCHANGE_DEVICE_ID,
+        "x-rpc-device_name": "Mihoyo Capture",
+        "x-rpc-device_model": "Mi 14",
+        "x-rpc-game_biz": "bbs_cn",
+        "x-rpc-sdk_version": EXCHANGE_PASSPORT_VERSION,
+        "x-rpc-account_version": EXCHANGE_PASSPORT_VERSION,
+        "x-rpc-lifecycle_id": EXCHANGE_LIFECYCLE_ID,
+      },
+    });
+    return await res.json();
+  } catch (err) {
+    logger.error("[扫码登录] exchange 请求异常:", err);
+    return null;
   }
-  opts.headers = {
-    "x-rpc-app_version": "2.104.0",
-    DS: ds(opts.body ?? ""),
-    "x-rpc-aigis": aigis,
-    "Content-Type": "application/json",
-    Accept: "application/json",
-    "x-rpc-game_biz": "bbs_cn",
-    "x-rpc-sys_version": "12",
-    "x-rpc-device_id": randomString(16),
-    "x-rpc-device_fp": randomString(13),
-    "x-rpc-device_name": randomString(16),
-    "x-rpc-device_model": randomString(16),
-    "x-rpc-app_id": "bll8iq97cem8",
-    "x-rpc-client_type": "2",
-    "User-Agent": "Hyperion/550 CFNetwork/3860.500.112 Darwin/25.4.0",
-    Cookie: cookie,
-  };
-  return fetch(url, opts);
 }
 
 // 进行中的扫码会话，按 user_id 索引
@@ -279,46 +297,54 @@ export class miHoYoLogin extends plugin {
       `[扫码登录] 提取完成 uid:${uid} mid:${mid} stoken:${stoken.slice(0, 8)}...`,
     );
 
-    // 用 stoken 换 cookie_token
-    const stokenCookie = `stoken=${stoken};stuid=${uid};mid=${mid}`;
-    let cookieToken = "";
-    try {
-      let ckRes = await request(
-        `${API_GET_COOKIE}?stoken=${stoken}&uid=${uid}&mid=${mid}`,
-        { cookie: stokenCookie },
-      );
-      ckRes = await ckRes.json();
-      logger.mark(`[扫码登录] 换 cookie_token: ${JSON.stringify(ckRes)}`);
-      if (ckRes.retcode === 0 && ckRes.data?.cookie_token) {
-        cookieToken = ckRes.data.cookie_token;
-      }
-    } catch (err) {
-      logger.error("[扫码登录] 换 cookie_token 异常:", err);
+    // v2 票据换票必须携带 mid
+    if (stoken.startsWith("v2_") && !mid) {
+      return this.reply("扫码登录缺少必要字段(mid)，请重试 #扫码登录", true);
     }
 
-    if (!cookieToken) {
+    // stoken 换 ltoken_v2 / cookie_token_v2
+    const ltRes = await exchangeToken(stoken, mid, 2);
+    logger.mark(`[扫码登录] 换 ltoken_v2: ${JSON.stringify(ltRes)}`);
+    const ltoken = ltRes?.data?.token?.token;
+    if (Number(ltRes?.retcode) !== 0 || !ltoken) {
       delete Running[this.e.user_id];
       return this.reply(
         [
-          "换取 cookie_token 失败，请稍后重试 #扫码登录",
+          "换取登录票据失败，请查看日志后重试 #扫码登录",
           segment.button([{ text: "扫码登录", callback: "#扫码登录" }]),
         ],
         true,
       );
     }
 
-    // 拼接 MangoCat bing() 能识别的 ck 字符串
-    // ltoken 用 stoken 代位（扫码通道没有独立 ltoken），避免空 ltoken 被米游社风控
-    // 格式: ltoken=xxx;ltuid=xxx;cookie_token=xxx;account_id=xxx;stoken=xxx;stuid=xxx;mid=xxx
-    const ckStr = [
-      `ltoken=${stoken}`,
-      `ltuid=${uid}`,
-      `cookie_token=${cookieToken}`,
-      `account_id=${uid}`,
-      `stoken=${stoken}`,
-      `stuid=${uid}`,
-      `mid=${mid}`,
-    ].join(";");
+    const ctRes = await exchangeToken(stoken, mid, 4);
+    logger.mark(`[扫码登录] 换 cookie_token_v2: ${JSON.stringify(ctRes)}`);
+    const cookieToken = ctRes?.data?.token?.token;
+    if (Number(ctRes?.retcode) !== 0 || !cookieToken) {
+      delete Running[this.e.user_id];
+      return this.reply(
+        [
+          "换取登录票据失败，请查看日志后重试 #扫码登录",
+          segment.button([{ text: "扫码登录", callback: "#扫码登录" }]),
+        ],
+        true,
+      );
+    }
+
+    // 拼接 MangoCat bing() 的 v2 分支能识别的 ck 字符串
+    // account_mid_v2 为 v2 绑定必带字段，缺失会被判绑定失败
+    // 格式: account_mid_v2=xxx;cookie_token_v2=xxx;ltoken_v2=xxx;ltmid_v2=xxx;[login_ticket=xxx;][stoken=xxx;stuid=xxx;]
+    const ckParts = [
+      `account_mid_v2=${mid}`,
+      `cookie_token_v2=${cookieToken}`,
+      `ltoken_v2=${ltoken}`,
+      `ltmid_v2=${mid}`,
+    ];
+    if (finalRes.data.login_ticket) {
+      ckParts.push(`login_ticket=${finalRes.data.login_ticket}`);
+    }
+    ckParts.push(`stoken=${stoken}`, `stuid=${uid}`);
+    const ckStr = ckParts.join(";");
 
     // 把 ck 挂到 e 上，调 User.bing() 走 MangoCat 原生绑定流程
     this.e.ck = ckStr;
