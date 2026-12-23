@@ -333,8 +333,11 @@ table.tbl tbody tr:hover { background: #fafbfc; }
   padding: 0.875rem; max-height: 62vh; overflow: auto;
 }
 .log-lines .lv-error { color: #f47067; }
+.log-lines .lv-fatal { color: #f47067; }
 .log-lines .lv-warn { color: #d4a72c; }
+.log-lines .lv-mark { color: #6ab0f3; }
 .log-lines .lv-info { color: #539bf5; }
+.log-lines .lv-debug { color: #8b949e; }
 
 /* ---------- 配置表单 ---------- */
 
