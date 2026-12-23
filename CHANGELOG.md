@@ -1,5 +1,11 @@
  # 3.3.1
 
+ * 修复：日志查看命令跨零点失效ⁿᵉʷ
+   * `#日志`/`#错误日志` 命令的文件路径由进程启动时硬编码改为每次执行实时计算当天日期，机器人连续运行跨零点后不再读取昨日文件
+ * 新增：日志等级筛选与分片发送ⁿᵉʷ
+   * `#警告日志` 查看当天 WARN 级别日志（从 command 文件按等级过滤），`#错误日志` 继续读取 error.log
+   * 支持数字条数语法 `#日志200` 查看最近 200 条（默认 100，上限 800），关键词搜索保留
+   * 转发消息引入分片逻辑：单段超过 3500 字或 90 条时自动切断另起一条，避免单条消息过长被平台截断；分片函数 `chunkForward` 抽象到 `lib/common/common.js` 供本体/插件复用
  * 加固：依赖安全漏洞批量清理ⁿᵉʷ
    * 升级 ws ^8.23.1、axios ^1.22.0、image-size ^2.3.0
    * 通过 pnpm overrides 将 tar、undici、follow-redirects、qs、js-yaml、body-parser、basic-ftp、systeminformation、ip-address、brace-expansion、semver、ssri、ini、probe-image-size、uuid 等间接依赖统一顶到修复版
