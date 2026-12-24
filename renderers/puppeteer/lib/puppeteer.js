@@ -263,6 +263,7 @@ export default class Puppeteer extends Renderer {
 
   /** 重启 */
   restart(force = false) {
+    if (this.stopping) return
     if (!this.browser?.close || this.lock) return
     if (!force) if (this.renderNum % this.restartNum !== 0 || this.shoting.length > 0) return
     logger.info(`puppeteer Chromium ${force ? "强制" : ""}关闭重启...`)
@@ -272,10 +273,15 @@ export default class Puppeteer extends Renderer {
   }
 
   async stop(browser) {
+    // 主动关闭期间压制 disconnected 自动重启：否则关浏览器的瞬间 restart(true)
+    // 会重新 launch 一个 Chromium，主进程随即退出，新进程无人回收成僵尸并锁住 profile
+    this.stopping = true
     try {
       await browser.close()
     } catch (err) {
       logger.error("puppeteer Chromium 关闭错误", err)
+    } finally {
+      this.stopping = false
     }
   }
 }
