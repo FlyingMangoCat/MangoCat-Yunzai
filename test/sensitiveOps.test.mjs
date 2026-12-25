@@ -356,6 +356,7 @@ async function loaderFixture() {
       broadcast() {},
       getCaller: () => "fixture",
     },
+    "../config/tieredPermissions.js": { hasFeature: () => true },
     "../security/pluginAudit.js": {
       auditPlugin() {
         return { plugin: "demo", findings: [], blocked: false }

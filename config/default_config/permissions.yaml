@@ -1,0 +1,39 @@
+# 分级权限配置
+#
+# 主人（masterQQ）是顶级权限，不可降级、不可被本配置移除，无需在此填写。
+# 本配置用于在主人之下细分功能授权，默认关闭：
+# 关闭时所有判定与"只有主人能操作"完全一致，不开任何管理员/群主权限。
+#
+# enable: true 开启分级；false 或留空 = 关闭（推荐保持关闭，按需开启）
+#
+# levels 每级字段：
+#   id       级别标识（必填，唯一；自定义级别也用 id 标识）
+#   name     显示名（可选，缺省用 id）
+#   features 可用功能域（可选，缺省 = 全部默认功能域）：
+#            config.read   读取配置
+#            config.write  修改配置
+#            group.manage  群组管理
+#            push.manage   推送管理
+#            plugin.install 安装插件
+#            plugin.manage 管理插件（更新/卸载）
+#            log.read     查看日志
+#   members  成员 QQ 号列表（主人自动并入，无需填写主人）
+#   allow    群身份授权关键词（可选）：owner=群主 admin=群管理员
+#            仅在 enable: true 且本级别含此关键词时生效；默认不授权任何群身份
+#
+# 示例（默认全部注释，保持关闭且无级别）：
+# enable: false
+# levels:
+#   - id: level1
+#     name: 一级管理员
+#     features: [config.read, log.read]
+#     members:
+#       - "123456789"
+#   - id: level2
+#     name: 二级管理员
+#     members:
+#       - "987654321"
+#     allow: [admin]
+
+enable: false
+levels: []

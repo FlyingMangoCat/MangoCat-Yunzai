@@ -360,6 +360,7 @@ async function loaderFixture({ mode, auditError = false, auditFinding, policyErr
     "node:child_process": { execSync() { assert.fail("unexpected commit") } },
     "../config/pluginScan.js": { detectBackdoor: () => null, sanitizeSource: source => ({ changed: false, source }), resolveBackdoorQQ: () => ({ qqs: [], hashes: [] }) },
     "../config/guardCore.js": { notifyMaster: message => notices.push(message), broadcast() {}, getCaller: () => "fixture" },
+    "../config/tieredPermissions.js": { hasFeature: () => true },
     "../security/pluginAudit.js": {
       auditPlugin() {
         if (auditError) throw new Error("fixture audit exploded")

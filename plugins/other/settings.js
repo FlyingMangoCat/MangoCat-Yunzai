@@ -1,5 +1,7 @@
+import fs from "node:fs";
 import plugin from "../../lib/plugins/plugin.js";
 import cfg from "../../lib/config/config.js";
+import { loadPermissions, levelsOf } from "../../lib/config/tieredPermissions.js";
 import { buildItems, readValue, writeValue, toText } from "./settingsItems.js";
 import { buildSwitchCard } from "./settingsRender.js";
 
@@ -10,7 +12,9 @@ import { buildSwitchCard } from "./settingsRender.js";
  * 是面板之外的第二入口：群里随手改单项配置，不必开面板找文件。
  *
  * 安全边界：
- * - 全部指令仅主人可用（permission: master，框架层过滤）
+ * - 读操作（菜单/查看）走 config.read 功能域，写操作走 config.write 功能域；
+ *   分级权限默认关闭时仅主人满足，开启后按 permissions.yaml 级别授权
+ * - 面板提示与权限管理仅主人（permission: master，框架层过滤）
  * - 敏感项（密码/令牌/cookie/黑白名单/主人QQ）群内一律不读取不回显，
  *   只引导走面板或配置文件，避免黑名单成员、主人QQ号在群里泄露
  * - 不提供任何"设置主人"类指令：主人变更属最高敏感操作，只走面板/配置文件
@@ -28,9 +32,10 @@ export class settings extends plugin {
       priority: 3000,
       rule: [
         {
+          // 菜单只读，分级开启后授权 config.read 的级别可用
           reg: "^#设置$",
           fnc: "menu",
-          permission: "master",
+          feature: "config.read",
         },
         {
           reg: "^#设置面板$",
@@ -40,16 +45,23 @@ export class settings extends plugin {
         {
           reg: "^#设置\\s+(\\S+)$",
           fnc: "showItem",
-          permission: "master",
+          feature: "config.read",
         },
         {
+          // 修改配置属写操作，分级开启后需授权 config.write
           reg: "^#设置\\s+(\\S+)\\s+(开|关|开启|关闭|on|off|true|false)$",
           fnc: "toggleItem",
-          permission: "master",
+          feature: "config.write",
         },
         {
           reg: "^#设置\\s+(\\S+)\\s+(.+)$",
           fnc: "setItem",
+          feature: "config.write",
+        },
+        {
+          // 权限管理仅主人：级别配置属最高敏感操作，不开放给任何分级
+          reg: "^#权限(?:列表|审计)?$",
+          fnc: "permList",
           permission: "master",
         },
       ],
@@ -84,6 +96,69 @@ export class settings extends plugin {
       `管理面板：http://localhost:${port}（首次进入按提示设置密码）\n` +
         `云服务器部署请把 localhost 换成本机公网 IP，并在安全组放行 ${port} 端口`,
     );
+  }
+
+  /** 分级权限概览与审计查询（仅主人）：级别配置属最高敏感操作，只此入口可查 */
+  async permList() {
+    const state = loadPermissions();
+    let msg = `【分级权限】状态：${state.enable ? "已开启" : "未开启（仅主人可操作）"}\n\n`;
+
+    if (!state.enable) {
+      msg += `开启分级后，主人之下可配置功能级别（每级声明可用功能域与成员）。\n`;
+      msg += `级别配置请编辑 config/config/permissions.yaml（结构见 config/default_config/permissions.yaml 注释）。\n`;
+      msg += `主人（masterQQ）是顶级权限，不可降级，无需配置。`;
+      await this.reply(msg);
+      return;
+    }
+
+    if (!state.levels.length) {
+      msg += `当前未配置任何级别。`;
+      await this.reply(msg);
+      return;
+    }
+
+    for (const level of state.levels) {
+      // members 已含强制并入的主人，展示时剔除只列受权成员
+      const members = level.members.filter((m) => !state.masterIds.includes(m));
+      msg += `◆ ${level.name}（${level.id}）\n`;
+      msg += `  成员：${members.length ? members.join("、") : "无（仅群身份授权）"}\n`;
+      msg += `  功能域：${level.features.join("、")}\n`;
+      if (level.allow.length) msg += `  群身份：${level.allow.join("、")}\n`;
+      msg += `\n`;
+    }
+
+    // 最近审计（级别变更记录）
+    const audit = this.readPermAudit(5);
+    if (audit.length) {
+      msg += `最近级别变更记录：\n`;
+      for (const line of audit) msg += `  ${line}\n`;
+    }
+    await this.reply(msg);
+  }
+
+  /** 读最近的分级权限审计记录（data/panel/audit.log 尾部） */
+  readPermAudit(limit) {
+    try {
+      const file = "data/panel/audit.log";
+      if (!fs.existsSync(file)) return [];
+      const lines = fs.readFileSync(file, "utf8").trim().split("\n").filter(Boolean);
+      return lines
+        .filter((line) => {
+          try {
+            return JSON.parse(line).action === "permissions";
+          } catch {
+            return false;
+          }
+        })
+        .slice(-limit)
+        .map((line) => {
+          const item = JSON.parse(line);
+          const time = String(item.t || "").replace("T", " ").slice(0, 19);
+          return `[${time}] ${item.target || ""} ${item.result || ""}${item.operator ? `（操作人 ${item.operator}）` : ""}`;
+        });
+    } catch {
+      return [];
+    }
   }
 
   /** 查看单项当前值（敏感项拒绝回显） */

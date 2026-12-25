@@ -144,12 +144,14 @@ test("toText：各类型转成可读文字", () =>
   assert.equal(items.toText({ type: "text" }, undefined), "（未设置）");
 `));
 
-test("settings.js 指令路由：仅主人、无设置主人入口、敏感项拒绝", () => {
-  // 全部规则带 master 权限
-  const rules = settingsSrc.match(/permission:\s*"master"/g) || [];
+test("settings.js 指令路由：读走功能域、写与权限管理限定主人、无设置主人入口、敏感项拒绝", () => {
+  // 规则分两路：读操作（菜单/查看）走 config.read 功能域，写操作与权限管理走 master
+  const masterRules = settingsSrc.match(/permission:\s*"master"/g) || [];
+  const featureRules = settingsSrc.match(/feature:\s*"config\.(read|write)"/g) || [];
   const regs = settingsSrc.match(/reg:\s*"\^#设置/g) || [];
-  assert.ok(rules.length >= 5, `指令规则应全部限定 master，实际 ${rules.length} 处`);
-  assert.ok(regs.length >= 4, "应包含菜单/面板/查看/切换/设值规则");
+  assert.ok(masterRules.length >= 2, `面板提示/权限管理应限定 master，实际 ${masterRules.length} 处`);
+  assert.ok(featureRules.length >= 4, `读写应走功能域分级，实际 ${featureRules.length} 处`);
+  assert.ok(regs.length >= 5, "应包含菜单/面板/查看/切换/设值/权限规则");
 
   // 不存在"设置主人"类指令入口（主人变更只走面板/文件）
   assert.ok(!/#设置主人/.test(settingsSrc), "不得提供 #设置主人 指令");
