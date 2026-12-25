@@ -46,7 +46,7 @@ export class update extends plugin {
           fnc: "updateLog",
         },
         {
-          reg: "^#全部更新$",
+          reg: "^#(静默)?全部(强制)?更新$",
           fnc: "updateAll",
           permission: "master",
         },
@@ -58,6 +58,7 @@ export class update extends plugin {
     });
 
     this.typeName = "MangoCat-Yunzai";
+    this.messages = [];
   }
 
   async update() {
@@ -467,6 +468,16 @@ export class update extends plugin {
   async updateAll() {
     let dirs = fs.readdirSync("./plugins/");
 
+    const originalReply = this.reply;
+    // 静默模式：全程进度不再逐条播报，收进数组最后合并成一条转发
+    const silent = /^#静默全部/.test(this.e.msg);
+    if (silent) {
+      await originalReply.call(this, `开始执行静默全部更新,请稍等...`);
+      this.reply = (message) => {
+        this.messages.push(message);
+      };
+    }
+
     await this.runUpdate();
 
     for (let plu of dirs) {
@@ -474,6 +485,13 @@ export class update extends plugin {
       if (plu === false) continue;
       await common.sleep(1500);
       await this.runUpdate(plu);
+    }
+
+    if (silent) {
+      if (this.messages.length)
+        await originalReply.call(this, await this.makeForwardMsg(`全部更新日志，共${this.messages.length}段`, this.messages));
+      this.reply = originalReply;
+      this.messages = [];
     }
 
     if (this.isUp) {
