@@ -1,0 +1,69 @@
+# 插件配置语义描述模板
+#
+# 用法：把本文件复制到 plugins/你的插件/config/schema.yaml，按注释填写。
+# 面板读取配置时按「配置文件名 → 键路径」匹配本文件，补充中文标题、控件类型、
+# 选项含义、单位范围、填写指引；未登记的配置项回落原类型推断。
+# 本文件缺失或写坏不影响配置读写，仅表单退回英文键名样式。
+#
+# 完整规范见 docs/config-schema/README.md，字段以代码为准。
+
+# ─────────────────────────────────────────────────────────────
+# 顶层键 = 配置文件名（对应 config/default_config 与 config/config 下的 yaml）
+# 二级键 = 配置项键路径（嵌套对象用点号分隔，如 group.timeout）
+# ─────────────────────────────────────────────────────────────
+
+demo.yaml:
+
+  # 开关类：点一下开点一下关，值是布尔
+  enable:
+    title: 功能开关
+    type: switch
+    hint: 开启后启用本插件功能
+
+  # 枚举类：下拉选择，选项带含义，用户不用记数字代号
+  mode:
+    title: 运行模式
+    type: enum
+    options:
+      - { value: auto, label: "auto：自动模式（推荐）" }
+      - { value: manual, label: "manual：手动模式" }
+    hint: 一般保持默认
+
+  # 数值类：数字框，标注单位与建议范围（越界提示，不强制拦截）
+  timeout:
+    title: 超时时间
+    type: number
+    unit: 秒
+    min: 0
+    max: 3600
+    hint: 请求超时时间，0 表示不超时
+
+  # 文本类：单行输入（短文本）
+  name:
+    title: 插件名称
+    type: text
+    hint: 显示在机器人名片上的名称
+
+  # 多行文本类
+  welcome:
+    title: 欢迎语
+    type: textarea
+    hint: 新人入群时的欢迎语，支持多行
+
+  # 列表类：每行一项，保存时按行拆成数组
+  adminQQ:
+    title: 管理员 QQ
+    type: list
+    sensitive: true
+    hint: 一行一个 QQ 号；管理员拥有部分配置权限
+
+# ─────────────────────────────────────────────────────────────
+# 字段速查（省略的字段按值类型推断）：
+#   title    必填，中文标题，替代英文键名显示
+#   type     switch / enum / number / text / textarea / list
+#   options  enum 必填，[{value, label}]，value 写入值，label 显示文字
+#   unit     数值单位，显示在标题后（如 秒 / 毫秒 / MB）
+#   min/max  数值建议范围，越界提示不拦截
+#   hint     填写指引或改动后果说明
+#   sensitive 敏感项标记，值不明文回显，留空保存视为不修改
+# ─────────────────────────────────────────────────────────────

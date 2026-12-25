@@ -1,0 +1,25 @@
+# 插件配置模板（只读，面板在用户配置缺失时读本模板）
+#
+# 用法：复制本文件到 plugins/你的插件/config/default_config/ 下，改成你的配置名与字段。
+# 用户配置放 config/config/ 下同名文件，面板读写用户配置、保留本模板不动。
+#
+# 配置项的中文标题、控件类型、选项含义在同目录上级的 schema.yaml 里描述，
+# 本文件只存默认值，结构须与 schema.yaml 的键路径对应。
+
+# 功能开关（对应 schema.yaml 的 enable）
+enable: false
+
+# 运行模式（对应 schema.yaml 的 mode）
+mode: auto
+
+# 超时时间，单位秒（对应 schema.yaml 的 timeout）
+timeout: 30
+
+# 插件名称（对应 schema.yaml 的 name）
+name: 我的插件
+
+# 欢迎语（对应 schema.yaml 的 welcome）
+welcome: 欢迎使用本插件
+
+# 管理员 QQ，一行一个（对应 schema.yaml 的 adminQQ）
+adminQQ: []
