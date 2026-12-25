@@ -1,0 +1,22 @@
+{{extend defaultLayout}}
+{{block 'css'}}
+<link rel="stylesheet" type="text/css" href="{{_res_path}}/other/settings/switch.css"/>
+{{/block}}
+{{block 'main'}}
+
+<div class="cfg-box">
+  <div class="cfg-group">机器人设置</div>
+  <ul class="cfg-ul">
+    <li class="cfg-li">
+      <div class="cfg-line">
+        {{title}}
+        {{@status}}
+      </div>
+      {{if hint}}
+      <div class="cfg-desc">{{hint}}</div>
+      {{/if}}
+    </li>
+  </ul>
+</div>
+
+{{/block}}

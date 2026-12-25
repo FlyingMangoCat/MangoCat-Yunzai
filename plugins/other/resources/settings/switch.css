@@ -1,0 +1,70 @@
+body {
+  transform: scale(1);
+  width: 460px;
+}
+.container {
+  background: #232639;
+  width: 460px;
+}
+.cfg-box {
+  border-radius: 15px;
+  margin-top: 20px;
+  margin-bottom: 20px;
+  padding: 5px 15px;
+  overflow: hidden;
+  box-shadow: 0 5px 10px 0 rgba(0, 0, 0, 0.15);
+  position: relative;
+  background: rgba(35, 38, 57, 0.8);
+}
+.cfg-group {
+  color: #ceb78b;
+  font-size: 18px;
+  font-weight: bold;
+  padding: 10px 20px;
+}
+.cfg-ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cfg-li {
+  border-radius: 18px;
+  min-height: 36px;
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+.cfg-line {
+  color: #cbc4be;
+  line-height: 36px;
+  padding-left: 20px;
+  font-weight: bold;
+  border-radius: 16px;
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.5);
+  background: rgba(78, 87, 105, 0.35);
+  position: relative;
+}
+.cfg-status {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 36px;
+  width: 120px;
+  text-align: center;
+  line-height: 36px;
+  font-size: 15px;
+  color: #7bc08b;
+  font-weight: bold;
+  border-radius: 0 16px 16px 0;
+  background: rgba(123, 192, 139, 0.12);
+}
+.cfg-status.status-off {
+  color: #a95151;
+  background: rgba(169, 81, 81, 0.12);
+}
+.cfg-desc {
+  font-size: 12px;
+  color: #9a9fae;
+  margin: 5px 0 5px 20px;
+  line-height: 1.5;
+}

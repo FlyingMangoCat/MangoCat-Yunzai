@@ -17,6 +17,11 @@ other/**
 !other/sendLog.js
 !other/update.js
 !other/setPubCk.js
+!other/settings.js
+!other/settingsItems.js
+!other/settingsRender.js
+!other/resources
+!other/resources/**
 
 !example
 example/**
