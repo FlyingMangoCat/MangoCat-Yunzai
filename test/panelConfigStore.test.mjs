@@ -128,6 +128,50 @@ test("a failed atomic rename preserves the original configuration", () => inStor
   assert.ok(fs.existsSync("config/config/demo.yaml.tmp-" + process.pid))
 `))
 
+test("concurrent writers on one config file are serialized by the write lock", () => inStore(`
+  // 两个写入口并发写同一文件：锁保证后写者基于先写者的结果继续改，不互相吞改动
+  const { acquireConfigLock } = await import(${JSON.stringify(pathToFileURL(path.join(root, "lib/config/configLock.js")).href)})
+  write("config/config/demo.yaml", "a: 1\\nb: 1\\n")
+
+  // 模拟并发：持锁期间另一把锁必须等待或超时，不能同时进入
+  const lockA = acquireConfigLock("config/config/demo.yaml", 5000)
+  let secondEntered = false
+  const waiter = Promise.race([
+    (async () => {
+      const lockB = acquireConfigLock("config/config/demo.yaml", 200)
+      lockB.release()
+      secondEntered = true
+    })().catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, 100)),
+  ])
+  await waiter
+  assert.equal(secondEntered, false, "锁被持有期间第二入口不应进入")
+  lockA.release()
+
+  // 释放后第二入口可正常获取
+  const lockB = acquireConfigLock("config/config/demo.yaml", 1000)
+  lockB.release()
+
+  // 写流程本身在锁内正常工作
+  store.writeYamlSource("yunzai", "demo.yaml", [{ path: ["a"], value: "2" }])
+  assert.match(read("config/config/demo.yaml"), /a: 2/)
+`))
+
+test("a stale lock left by a crashed writer can be seized after timeout", () => inStore(`
+  const { acquireConfigLock } = await import(${JSON.stringify(pathToFileURL(path.join(root, "lib/config/configLock.js")).href)})
+  // 手工构造过期锁目录（holder 时间戳为很久以前）；目录名规则须与 configLock.lockDir 一致
+  const target = "config/config/demo.yaml"
+  const abs = path.resolve(target)
+  const dir = path.join("data/config_lock", abs.replace(/[:\\\\/]/g, "_") + ".lock")
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, "holder.json"), JSON.stringify({ pid: 999999, at: Date.now() - 60000 }))
+
+  // 过期锁应被抢占清除，随后正常获取并释放
+  const lock = acquireConfigLock(target, 5000)
+  lock.release()
+  assert.equal(fs.existsSync(dir), false, "抢占后过期锁目录应被清除")
+`))
+
 test("group overrides validate IDs, preserve defaults and support removal", () => inStore(`
   write("config/default_config/group.yaml", "default:\\n  enabled: true\\n12345:\\n  enabled: false\\n")
   for (const id of ["1234", "1234567890123", "abc", "12 345"]) {
