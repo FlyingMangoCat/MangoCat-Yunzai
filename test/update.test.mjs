@@ -55,6 +55,12 @@ function mockFs(root) {
   };
 }
 
+/** 本用例的 pull 是否模拟"改动了依赖文件"（由用例通过 depsChanged 开关声明） */
+let depsChanged = false;
+function depsChangedByPull(command) {
+  return depsChanged && command.includes(" pull --ff-only");
+}
+
 function defaultExec(command) {
   if (command.endsWith(" status --porcelain")) return ok();
   if (command.includes(" stash push ")) return ok();
@@ -63,15 +69,23 @@ function defaultExec(command) {
   if (command.endsWith(" rev-parse --abbrev-ref HEAD")) return ok("main\n");
   if (command.endsWith(" fetch origin")) return ok();
   if (command.includes(" log origin/")) return ok();
-  if (command.includes(" pull --ff-only")) return ok("Already up to date.\n");
+  if (command.includes(" pull --ff-only")) {
+    // 默认无依赖变化；pull 输出含依赖文件时同步放行安装命令，
+    // 让精确序列断言的用例能观察"拉取→装依赖"的完整链路
+    return ok(depsChangedByPull(command) ? "pnpm-lock.yaml | 2 +-\n" : "Already up to date.\n");
+  }
   if (command.includes(" reset --hard ")) return ok();
   if (command.endsWith(" remote get-url origin"))
     return ok("https://old.example/repo\n");
+  if (command.startsWith('git -C "." diff --name-only ')) return ok("");
+  if (command === "pnpm install") return ok("Already up to date.\n");
   return null;
 }
 
 function defaultExecSync(command) {
   if (command.includes("rev-parse --short HEAD")) return "abc1234\n";
+  if (command.includes(" diff --name-only ") && !command.includes("--diff-filter=U"))
+    return "";
   if (command.includes("git log -1") || command.includes("git log  -1"))
     return "11-26 15:00\n";
   if (command.includes("git log  -20"))
@@ -82,7 +96,7 @@ function defaultExecSync(command) {
 async function loadUpdate(
   t,
   root,
-  { handler, syncHandler, probe, ledgerItems = [] } = {},
+  { handler, syncHandler, probe, ledgerItems = [], botConfig = {} } = {},
 ) {
   const calls = [];
   const syncCalls = [];
@@ -142,6 +156,14 @@ async function loadUpdate(
     "node:fs": { default: mockFs(root) },
     "./restart.js": { Restart: class Restart {} },
     "../../lib/common/common.js": { default: { sleep: async () => {} } },
+    "../../lib/config/config.js": {
+      default: {
+        getConfig: (name) => {
+          assert.equal(name, "bot");
+          return botConfig;
+        },
+      },
+    },
     "../../lib/tools/gitSource.js": {
       ensureRemoteUsable: async (options) => {
         probes.push({
@@ -172,6 +194,8 @@ async function loadUpdate(
     process: { env: {} },
     logger,
     global: { logger },
+    // makeForwardMsg 在非群聊分支引用 Bot.nickname；群聊分支走 e.bot，不触达此处
+    Bot: { nickname: "regression-bot" },
     setTimeout,
     clearTimeout,
   };
@@ -223,6 +247,11 @@ async function loadUpdate(
       const instance = new module.namespace.update();
       instance.e = { msg, logFnc: "regression" };
       instance.typeName = typeName;
+      // 更新成功路径会走 getLog → makeForwardMsg，沙箱补最小转发对象
+      instance.e.self_id = "10001";
+      instance.e.bot = { nickname: "regression-bot" };
+      instance.e.group = { makeForwardMsg: async (msgs) => ({ data: msgs }) };
+      instance.e.friend = { makeForwardMsg: async (msgs) => ({ data: msgs }) };
       return instance;
     },
     pullCalls: () =>
@@ -466,6 +495,155 @@ test("postRestore keeps the stash when a pop conflict touches non-lockfile files
   assert.ok(h.logs.mark.some((message) => message.includes("已保留在 stash")));
 });
 
+test("postRestore skips lockfile auto-resolve when lockAutoResolve is disabled", async (t) => {
+  const root = fixture(t);
+  fs.mkdirSync(path.join(root, ".git"));
+  const stash = ["stash@{0}: WIP on main: 更新前暂存"];
+  const h = await loadUpdate(t, root, {
+    botConfig: { updating: { lockAutoResolve: false } },
+    handler(command) {
+      if (command.endsWith(" stash list -n 1")) return ok(`${stash[0]}\n`);
+      if (command.endsWith(" stash pop"))
+        return fail("CONFLICT (content): Merge conflict in pnpm-lock.yaml");
+      return null;
+    },
+  });
+  await h.createUpdate().postRestore();
+  assert.deepEqual(stash, ["stash@{0}: WIP on main: 更新前暂存"]);
+  assert.equal(
+    h.calls.some((call) => call.command.includes("checkout HEAD")),
+    false,
+  );
+  assert.equal(
+    h.calls.some((call) => call.command.includes("stash drop")),
+    false,
+  );
+  assert.ok(h.logs.mark.some((message) => message.includes("已保留在 stash")));
+});
+
+test("installDeps runs pnpm install when the pulled commits touch lockfiles", async (t) => {
+  const h = await loadUpdate(t, fixture(t), {
+    handler(command) {
+      if (command.startsWith('git -C "." diff --name-only '))
+        return ok("pnpm-lock.yaml\npackage.json\nplugins/demo/index.js\n");
+      return null;
+    },
+  });
+  const update = h.createUpdate();
+  await update.installDeps("", "abc1234");
+  assert.ok(h.calls.some((call) => call.command === "pnpm install"));
+  assert.ok(h.logs.mark.some((message) => message.includes("pnpm-lock.yaml")));
+  assert.ok(
+    update.replies.some((message) => String(message).includes("开始安装依赖")),
+  );
+});
+
+test("installDeps skips when the pulled commits touch no dependency files", async (t) => {
+  const h = await loadUpdate(t, fixture(t), {
+    handler(command) {
+      if (command.startsWith('git -C "." diff --name-only '))
+        return ok("plugins/demo/index.js\nREADME.md\n");
+      return null;
+    },
+  });
+  await h.createUpdate().installDeps("", "abc1234");
+  assert.equal(
+    h.calls.some((call) => call.command === "pnpm install"),
+    false,
+  );
+});
+
+test("installDeps skips when there is no recorded previous commit", async (t) => {
+  const h = await loadUpdate(t, fixture(t));
+  await h.createUpdate().installDeps("", "");
+  assert.deepEqual(h.calls, []);
+});
+
+test("installDeps skips plugin directories (workspace installs them together)", async (t) => {
+  const root = fixture(t);
+  fs.mkdirSync(path.join(root, "plugins/demo/.git"), { recursive: true });
+  const h = await loadUpdate(t, root);
+  await h.createUpdate().installDeps("demo", "abc1234");
+  assert.equal(
+    h.calls.some((call) => call.command === "pnpm install"),
+    false,
+  );
+});
+
+test("installDeps is skipped when installDeps option is false", async (t) => {
+  const h = await loadUpdate(t, fixture(t), {
+    botConfig: { updating: { installDeps: false } },
+    handler(command) {
+      if (command.startsWith('git -C "." diff --name-only '))
+        return ok("pnpm-lock.yaml\n");
+      return null;
+    },
+  });
+  await h.createUpdate().installDeps("", "abc1234");
+  assert.equal(
+    h.calls.some((call) => call.command === "pnpm install"),
+    false,
+  );
+  assert.equal(
+    h.calls.some((call) => call.command.startsWith('git -C "." diff')),
+    false,
+  );
+});
+
+test("installDeps reports failure without throwing or claiming success", async (t) => {
+  const h = await loadUpdate(t, fixture(t), {
+    handler(command) {
+      if (command.startsWith('git -C "." diff --name-only '))
+        return ok("package.json\n");
+      if (command === "pnpm install") return fail("ERR_PNPM lockfile merge failure");
+      return null;
+    },
+  });
+  const update = h.createUpdate();
+  await update.installDeps("", "abc1234");
+  assert.ok(
+    update.replies.some((message) => String(message).includes("依赖安装失败")),
+  );
+  assert.ok(h.logs.error.some((message) => message.includes("pnpm install 失败")));
+  assert.equal(
+    h.logs.mark.some((message) => message.includes("依赖安装完成")),
+    false,
+  );
+});
+
+test("runUpdate triggers pnpm install after a pull that changes lockfiles", async (t) => {
+  const root = fixture(t);
+  fs.mkdirSync(path.join(root, ".git"));
+  const h = await loadUpdate(t, root, {
+    handler(command) {
+      if (command === "git pull --ff-only")
+        return ok("Updating abc1234..def5678\nFast-forward\n pnpm-lock.yaml | 12 +++---\n");
+      if (command === 'git -C "." diff --name-only abc1234..HEAD')
+        return ok("pnpm-lock.yaml\n");
+      return null;
+    },
+  });
+  assert.equal(await h.createUpdate().runUpdate(), true);
+  assert.ok(h.calls.some((call) => call.command === "pnpm install"));
+});
+
+test("runUpdate still succeeds when the post-pull install fails", async (t) => {
+  const root = fixture(t);
+  fs.mkdirSync(path.join(root, ".git"));
+  const h = await loadUpdate(t, root, {
+    handler(command) {
+      if (command === "git pull --ff-only")
+        return ok("Updating abc1234..def5678\nFast-forward\n pnpm-lock.yaml | 12 +++---\n");
+      if (command === 'git -C "." diff --name-only abc1234..HEAD')
+        return ok("pnpm-lock.yaml\n");
+      if (command === "pnpm install") return fail("network unreachable");
+      return null;
+    },
+  });
+  assert.equal(await h.createUpdate().runUpdate(), true);
+  assert.ok(h.logs.error.some((message) => message.includes("pnpm install 失败")));
+});
+
 test("autoCleanLocalCommits skips a directory without .git", async (t) => {
   const h = await loadUpdate(t, fixture(t));
   await h.createUpdate().autoCleanLocalCommits();
@@ -609,6 +787,8 @@ test("forced main update fetches all and resets the actual branch before ff-only
     [
       "git rev-parse --abbrev-ref HEAD",
       "git fetch --all && git reset --hard origin/feature/topic && git pull --ff-only",
+      // pull 成功后固定做依赖差异检查（无依赖文件变化时不会触发安装）
+      'git -C "." diff --name-only abc1234..HEAD',
     ],
   );
   assert.equal(

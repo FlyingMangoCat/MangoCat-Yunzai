@@ -19,3 +19,13 @@ proxyAddress:
 online_msg: true
 # 上线推送通知的冷却时间
 online_msg_exp: 86400
+
+# 更新器行为
+updating:
+  # 锁文件冲突自动处理：pull 后恢复本地改动若与锁文件（pnpm-lock.yaml 等）冲突，
+  # 自动取更新后版本丢弃本地漂移（重新安装依赖即可再生）；
+  # false 关闭：冲突一律保留在 stash 不做任何自动处理，自行 git stash pop 解决
+  lockAutoResolve: true
+  # pull 后依赖文件（锁文件/package.json/workspace）有变化时自动 pnpm install；
+  # false 关闭：只拉代码不装依赖，依赖变化时自行安装
+  installDeps: true

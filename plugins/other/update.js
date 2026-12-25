@@ -4,6 +4,7 @@ import lodash from "lodash";
 import fs from "node:fs";
 import { Restart } from "./restart.js";
 import common from "../../lib/common/common.js";
+import cfg from "../../lib/config/config.js";
 import { ensureRemoteUsable, candidatesFromLedger } from "../../lib/tools/gitSource.js";
 
 const require = createRequire(import.meta.url);
@@ -17,6 +18,17 @@ let uping = false;
  * 冲突时取更新后版本丢弃本地漂移，重新安装即可再生
  */
 const LOCK_FILES = ["pnpm-lock.yaml", "package-lock.json", "yarn.lock", "npm-shrinkwrap.json"];
+
+/**
+ * pull 后需要重装依赖的触发文件：锁文件本身、package.json、workspace 定义；
+ * 任一被 pull 改动说明依赖树可能变化，需要 pnpm install 同步 node_modules
+ */
+const DEPS_TRIGGER_FILES = [
+  "pnpm-lock.yaml",
+  "package.json",
+  "pnpm-workspace.yaml",
+  ...LOCK_FILES,
+];
 
 /**
  * 内置更新源表：本体与 liulian-plugin 各有 Gitee/GitCode 两个公开镜像，
@@ -162,7 +174,7 @@ export class update extends plugin {
       if (top.error || !/更新前暂存/.test(top.stdout)) return;
       const ret = await this.execSync(`git -C "${dir}" stash pop`);
       if (ret.error) {
-        if (await this.resolveLockfileConflicts(dir, plugin)) return;
+        if (this.lockAutoResolve() && (await this.resolveLockfileConflicts(dir, plugin))) return;
         logger.mark(`[更新] ${plugin || "本体"} 恢复暂存改动有冲突，已保留在 stash，可自行处理：git -C ${dir} stash pop`);
         return;
       }
@@ -193,6 +205,56 @@ export class update extends plugin {
     }
     logger.mark(`[更新] ${plugin || "本体"} 锁文件冲突已取更新后版本自动解决（本地锁文件漂移已丢弃，重新安装依赖即可再生）`);
     return true;
+  }
+
+  /** 更新器配置 bot.yaml updating 段；文件缺失或解析失败按默认值处理 */
+  updingCfg() {
+    try {
+      return cfg.getConfig("bot")?.updating || {};
+    } catch {
+      return {};
+    }
+  }
+
+  /** 锁文件冲突是否自动处理：默认开，updating.lockAutoResolve=false 关闭 */
+  lockAutoResolve() {
+    return this.updingCfg().lockAutoResolve !== false;
+  }
+
+  /**
+   * pull 后自动重装依赖：判定依据是本次拉取前后提交之间的文件差异
+   * （git diff --name-only），不解析 pull 的可读输出，避免输出格式/语言差异导致漏判；
+   * 子包（插件）依赖由本体 workspace 统一安装，插件目录不单独跑 pnpm。
+   * 安装失败只记日志并提示手动安装，不推翻已成功的更新结果。
+   * @param {string} plugin 插件名（空=本体主仓库）
+   * @param {string} oldCommitId 拉取前的提交号（缺省取本次更新记录的值）
+   */
+  async installDeps(plugin, oldCommitId = this.oldCommitId) {
+    try {
+      if (this.updingCfg().installDeps === false) return;
+      if (plugin) return; // 子包依赖随本体 workspace 安装，插件目录不单独跑 pnpm
+      if (!oldCommitId) return;
+
+      const ret = await this.execSync(`git -C "." diff --name-only ${oldCommitId}..HEAD`);
+      if (ret.error || !ret.stdout.trim()) return;
+      const changed = ret.stdout
+        .trim()
+        .split("\n")
+        .map((file) => file.trim());
+      if (!changed.some((file) => DEPS_TRIGGER_FILES.includes(file))) return;
+
+      logger.mark(`[更新] 依赖文件有变化（${changed.filter((f) => DEPS_TRIGGER_FILES.includes(f)).join(", ")}），开始 pnpm install`);
+      await this.reply(`检测到依赖文件变化，开始安装依赖...`);
+      const install = await this.execSync(`pnpm install`);
+      if (install.error) {
+        logger.error(`[更新] pnpm install 失败：${lodash.trim(install.error?.message || String(install.error))}`);
+        await this.reply(`依赖安装失败，请手动执行 pnpm install\n${lodash.trim(String(install.error?.message || install.error))}`);
+        return;
+      }
+      logger.mark(`[更新] 依赖安装完成`);
+    } catch (err) {
+      logger.debug(`[更新] 依赖安装异常：${err?.message || err}`);
+    }
   }
 
   async getBranch(plugin = "") {
@@ -320,6 +382,8 @@ export class update extends plugin {
     }
 
     if (stashed) await this.postRestore(plugin);
+
+    await this.installDeps(plugin);
 
     let time = await this.getTime(plugin);
 

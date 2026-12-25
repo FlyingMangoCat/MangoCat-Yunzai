@@ -1,3 +1,12 @@
+ # 3.3.3
+
+ * 新增：pull 后依赖自动安装ⁿᵉʷ
+   * 更新拉取后若锁文件/package.json/pnpm-workspace.yaml 有变化，自动执行 `pnpm install` 同步 node_modules，避免"已是最新"等无依赖变化场景白跑安装；子包依赖随本体 workspace 统一安装
+   * 安装失败只记日志并提示手动安装，不推翻已成功的更新结果
+ * 新增：更新器配置段 `bot.yaml` 的 `updating`ⁿᵉʷ
+   * `lockAutoResolve`（默认 true）：关闭后锁文件冲突不再自动取更新后版本，一律保留在 stash 人工处理
+   * `installDeps`（默认 true）：关闭后 pull 只拉代码不装依赖
+
  # 3.3.2
 
  * 新增：`#静默全部更新` 指令ⁿᵉʷ（参照/同步喵版）
@@ -405,5 +414,5 @@
 
  # 3.0.0
 
- * 芒果猫
+ * 喵版芒果猫分支
  
