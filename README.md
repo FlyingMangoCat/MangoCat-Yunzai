@@ -1,5 +1,7 @@
 # MangoCat-Yunzai v3 [Gitee](https://gitee.com/huifeidemangguomao/MangoCat-Yunzai.git)
 
+[![AtomGitStars](https://atomgit.com/bairimenggongchang/MangoCat-Yunzai/star/new_badge.svg)](https://atomgit.com/bairimenggongchang/MangoCat-Yunzai)
+
 基于[Yunzai-Bot v3.0](https://gitee.com/le-niao/Yunzai-Bot)&[Miao-Yunzai v3.0](https://gitee.com/yoimiya-kokomi/Miao-Yunzai)改造
 
 需要同时安装[liulian-plugin](https://github.com/FlyingMangoCat/liulian-plugin.git)
