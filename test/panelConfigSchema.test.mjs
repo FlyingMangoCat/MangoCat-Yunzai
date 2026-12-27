@@ -32,6 +32,23 @@ test("仓库内 _schema.yaml 语法合法且为对象结构", () => {
   }
 })
 
+test("分级权限风险声明三处同文存在（配置注释/schema hint/面板页）", () => {
+  // 配置注释：permissions.yaml 头部必须含风险声明关键词
+  const permText = fs.readFileSync(path.join(defaultDir, "permissions.yaml"), "utf8")
+  assert.ok(permText.includes("后果由主人自负"), "permissions.yaml 注释须含风险声明")
+  assert.ok(permText.includes("别图省事全开"), "permissions.yaml 注释须含'别图省事全开'")
+
+  // schema hint：_schema.yaml 的 permissions.yaml enable 项 hint 必须含风险声明
+  const schema = parse(fs.readFileSync(schemaPath, "utf8"))
+  const hint = schema?.["permissions.yaml"]?.enable?.hint || ""
+  assert.ok(hint.includes("后果主人自负"), "_schema.yaml permissions enable hint 须含风险声明")
+
+  // 面板页：renderPermissions 页头必须含风险声明文案
+  const appJs = fs.readFileSync(path.join(root, "lib/panel/public/app.js"), "utf8")
+  assert.ok(appJs.includes("下放有风险"), "面板分级权限页须含风险声明")
+  assert.ok(appJs.includes("后果主人自负"), "面板分级权限页风险声明须与配置/schema 同文")
+})
+
 test("登记的配置文件与键路径在默认配置中真实存在", () => {
   const doc = parse(fs.readFileSync(schemaPath, "utf8"))
   for (const [file, entries] of Object.entries(doc)) {

@@ -210,3 +210,9 @@ group.yaml:
     title: 禁用指定功能
     type: list
     hint: 填写要禁用的功能名，如 十连、角色查询、体力查询；模板条目仅为示例，按需修改或删除
+
+permissions.yaml:
+  enable:
+    title: 开启分级权限
+    type: switch
+    hint: ⚠ 下放有风险：被授权者能用机器人执行你授权的功能，授权范围越大影响越大，干坏了后果主人自负——审计日志只能事后追溯，不能事前保险。建议只下放给信得过的核心成员，写入类功能域（config.write / plugin.install / plugin.manage）比只读类风险高一个量级，别图省事全开
