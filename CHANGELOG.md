@@ -1,5 +1,20 @@
  # 3.4.1
 
+ * 新增：统一计算工具ⁿᵉʷ
+   * `lib/compute.js`：BigInt 精确整数运算（加减乘除余幂）+ 安全转换（超安全范围宁报错不静默丢精度）+ 长整型 ID 精确排序，解决 QQ msg_id/seq/guild_id 等 64 位 id 经 Number 运算丢精度的老问题
+   * 千分位与万/亿中文单位格式化收编插件里手写正则的烂大街写法；不足 0.5 亿自动降万单位，避免「0.99亿」误导显示
+   * 纯 JS 零原生依赖，全平台（含 Termux）行为一致；生态扫描确认无原生 C 计算需求，不引入多语言加载负担
+ * 新增：轻量渲染底座ⁿᵉʷ
+   * `lib/canvas.js`：基于 @napi-rs/canvas（Rust 预编译）的毫秒级出图通道，与 puppeteer 双轨并存——图表/简单卡片/图像合成不再依赖 Chromium，Termux 部署也能出图
+   * 字体三级策略：插件自注册 → 本体 `resources/font/` 自带字体启动主动注册（英文家族名防内部名乱码）→ 系统字体回退栈；启动探测系统 CJK 字体，缺失显性告警进日志不再静默豆腐
+   * 依赖容错：@napi-rs/canvas 加载失败整体降级 noop，启动不报错、puppeteer 主通道不受影响——增强而非依赖
+   * 启动流程自动初始化（幂等），插件经 `e.runtime.compute` / `e.runtime.canvas` 或 `#yunzai` 直接可用
+ * 加固：渲染字体环境补洞ⁿᵉʷ
+   * 本体 Dockerfile 补 `fonts-noto-color-emoji`，修卡片内 emoji 豆腐
+   * 一键脚本 dnf/yum/zypper/apk 四个分支补中文字体包（此前全缺，openSUSE/Alpine 等发行版渲染中文豆腐）；Termux 分支字体从商业字体 SimHei 换为 Noto Sans SC 可变 TTF（OFL 开源许可），魔数校验兼容 TTF/OTF
+ * 文档：`docs/compute-canvas.md` 计算工具与渲染底座完整说明（API 表、字体策略、部署环境字体覆盖表），挂入文档索引
+ * 数据：回归测试新增 18 项（compute 精度边界/截断语义/格式化规则 + canvas 字体注册/PNG 魔数/中文绘制/降级容错），全量 554 项全过ⁿᵉʷ
+
  * 补充：分级权限下放风险声明ⁿᵉʷ
    * 配置注释（permissions.yaml）、面板配置表单提示（_schema.yaml）、面板分级权限页头三处同文：被授权者能用机器人执行授权功能，授权范围越大影响越大，干坏了后果主人自负——审计日志只能事后追溯不能事前保险；写入类功能域比只读类风险高一个量级，别图省事全开
    * 新增回归断言：三处风险声明缺一不可，防后续误删
