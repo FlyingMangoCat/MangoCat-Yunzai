@@ -21,7 +21,7 @@ COPY --from=resource /res/ffmpeg/ffprobe /usr/bin/ffprobe
 
 RUN apt-get update \
     && apt-get upgrade -y \
-    && apt-get install -y curl wget gnupg git python3-pip fonts-wqy-microhei xfonts-utils chromium fontconfig libxss1 libgl1 \
+    && apt-get install -y curl wget gnupg git python3-pip fonts-wqy-microhei fonts-noto-color-emoji xfonts-utils chromium fontconfig libxss1 libgl1 \
     && apt-get autoremove \
     && apt-get clean
 
