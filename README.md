@@ -1,6 +1,7 @@
 # MangoCat-Yunzai v3 
 
-[Gitee](https://gitee.com/huifeidemangguomao/MangoCat-Yunzai.git) [Gitcode](https://gitcode.com/huifeidemangguomao/MangoCat-Yunzai.git) [![AtomGitStars](https://atomgit.com/bairimenggongchang/MangoCat-Yunzai/star/badge.svg)](https://atomgit.com/bairimenggongchang/MangoCat-Yunzai)
+[![AtomGitStars](https://atomgit.com/bairimenggongchang/MangoCat-Yunzai/star/badge.svg)](https://atomgit.com/bairimenggongchang/MangoCat-Yunzai)
+[**Gitee**](https://gitee.com/huifeidemangguomao/MangoCat-Yunzai.git) /[**Gitcode**](https://gitcode.com/huifeidemangguomao/MangoCat-Yunzai.git) 
 
 基于喵版[Miao-Yunzai v3.0](https://gitee.com/yoimiya-kokomi/Miao-Yunzai)&[Yunzai-Bot v3.0](https://gitee.com/le-niao/Yunzai-Bot)改造
 
@@ -8,7 +9,7 @@
 
 ⚠️项目仅供学习交流使用，严禁用于任何商业用途和非法行为
 
-<details><summary>## 文档</summary>
+<details><summary>**文档**</summary>
 
 - [文档索引](./docs/README.md)：按角色找文档
 - [插件生态与兼容契约 v0.1](./docs/plugin-contract.md)：兼容基线、安全红线、收录与排序、修订流程
