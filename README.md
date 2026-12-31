@@ -1,18 +1,21 @@
-# MangoCat-Yunzai v3 [Gitee](https://gitee.com/huifeidemangguomao/MangoCat-Yunzai.git)
+# MangoCat-Yunzai v3 
 
-[![AtomGitStars](https://atomgit.com/bairimenggongchang/MangoCat-Yunzai/star/badge.svg)](https://atomgit.com/bairimenggongchang/MangoCat-Yunzai)
+[Gitee](https://gitee.com/huifeidemangguomao/MangoCat-Yunzai.git) [Gitcode](https://gitcode.com/huifeidemangguomao/MangoCat-Yunzai.git) [![AtomGitStars](https://atomgit.com/bairimenggongchang/MangoCat-Yunzai/star/badge.svg)](https://atomgit.com/bairimenggongchang/MangoCat-Yunzai)
 
-基于[Yunzai-Bot v3.0](https://gitee.com/le-niao/Yunzai-Bot)&[Miao-Yunzai v3.0](https://gitee.com/yoimiya-kokomi/Miao-Yunzai)改造
+基于喵版[Miao-Yunzai v3.0](https://gitee.com/yoimiya-kokomi/Miao-Yunzai)&[Yunzai-Bot v3.0](https://gitee.com/le-niao/Yunzai-Bot)改造
 
-需要同时安装[liulian-plugin](https://github.com/FlyingMangoCat/liulian-plugin.git)
+需要同时安装[liulian-plugin](https://github.com/FlyingMangoCat/liulian-plugin)[Gitee](https://gitee.com/huifeidemangguomao/liulian-plugin)
 
-项目仅供学习交流使用，严禁用于任何商业用途和非法行为
+⚠️项目仅供学习交流使用，严禁用于任何商业用途和非法行为
 
-## 文档
- 
+<details><summary>## 文档</summary>
+
 - [文档索引](./docs/README.md)：按角色找文档
 - [插件生态与兼容契约 v0.1](./docs/plugin-contract.md)：兼容基线、安全红线、收录与排序、修订流程
 - [工程与工具流程](./docs/engineering-workflow.md)：审计脚本用法、插件收录检查、PR 要求
+- [纯净插件](https://gitee.com/huifeidemangguomao/yunzai-one-button/blob/master/include.md)：通过审计收录的插件目录（⚠️由ai审计，使用前请确认作者口碑社区风评以及面板评分后综合判断，产生的一切后果自负，本目录仅供参考⚠️收录不完整，如需加入请联系我们进行审计上架）
+
+</details> 
 
 ## 使用方法（[一键安装脚本](https://gitee.com/huifeidemangguomao/yunzai-one-button)）
 
@@ -135,7 +138,7 @@ linux环境，其他环境请自行探索
     puppeteer Chromium 启动中...
     Error: Failed to launch the browser process!
 ```
-1. 先检查node版本是否大于20.6 (不满足请去升级版本)
+1. 先检查node版本是否大于20.6 (不满足请升级版本)
 ```sh
     node -v
 ```
@@ -150,8 +153,12 @@ linux环境，其他环境请自行探索
 
 |                           Nickname                            | Contribution      |
 |:-------------------------------------------------------------:|-------------------|
-|      [Yunzai v3.0](https://gitee.com/le-niao/Yunzai-Bot)      | 乐神的Yunzai-Bot V3  |
-|      [Miao-Yunzai v3.0](https://gitee.com/yoimiya-kokomi/Miao-Yunzai)      | 喵喵的Yunzai-Bot V3  |
-| [GardenHamster](https://github.com/GardenHamster/GenshinPray) | 模拟抽卡背景素材来源        |
-|      [西风驿站](https://bbs.mihoyo.com/ys/collection/839181)      | 角色攻略图来源           |
-|     [米游社友人A](https://bbs.mihoyo.com/ys/collection/428421)     | 角色突破素材图来源         |
+|[Yunzai v3.0](https://gitee.com/le-niao/Yunzai-Bot)      | 乐神的Yunzai-Bot V3 |
+|[Miao-Yunzai v3.0](https://gitee.com/yoimiya-kokomi/Miao-Yunzai)      | 喵喵的Yunzai-Bot V3 |
+|[Yi0086](https://gitee.com/yi0086) | 提供技术支持 |
+|[释羽墨](https://space.bilibili.com/637665039) | 画师 |
+|[萧枘（会飞的橘子猫）](https://gitee.com/xiaoxiaorurui) | 上传、整理仓库内容及解答问题 |
+|[星光（会飞的星光猫）](https://gitee.com/xingguangwojiusibaozi) | 宣传，配音，画师 |
+|[GardenHamster](https://github.com/GardenHamster/GenshinPray) | 模拟抽卡背景素材来源  |
+|[西风驿站](https://bbs.mihoyo.com/ys/collection/839181)      | 角色攻略图来源  |
+|[米游社友人A](https://bbs.mihoyo.com/ys/collection/428421)     | 角色突破素材图来源 |
