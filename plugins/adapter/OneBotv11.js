@@ -19,9 +19,40 @@ class OneBotv11Adapter {
   seenMsg = new Map()
   timeout = 60000
 
-  /** 日志内容格式化：base64 图片数据打省略标记，避免污染日志 */
+  /**
+   * 日志内容格式化：base64 图片数据打省略标记，避免污染日志
+   * 手动线性扫描而非正则：V8 正则引擎对超长字符串（大图 base64 可达数十 MB）
+   * 会栈溢出（RangeError），此处只匹配 base64 字符集，语义与
+   * /base64:\/\/[A-Za-z0-9+/=]{100,}/g 等价
+   */
   textOf(msg) {
-    return Bot.String(msg).replace(/base64:\/\/[A-Za-z0-9+/=]{100,}/g, "base64://<图片数据已省略>")
+    const text = Bot.String(msg)
+    const marker = "base64://"
+    if (!text.includes(marker)) return text
+    const parts = []
+    let pos = 0
+    while (true) {
+      const idx = text.indexOf(marker, pos)
+      if (idx === -1) break
+      parts.push(text.slice(pos, idx))
+      let end = idx + marker.length
+      while (end < text.length) {
+        const c = text.charCodeAt(end)
+        const isBase64Char =
+          (c >= 65 && c <= 90) ||
+          (c >= 97 && c <= 122) ||
+          (c >= 48 && c <= 57) ||
+          c === 43 /* + */ ||
+          c === 47 /* / */ ||
+          c === 61 /* = */
+        if (!isBase64Char) break
+        end++
+      }
+      parts.push(end - idx - marker.length >= 100 ? `${marker}<图片数据已省略>` : text.slice(idx, end))
+      pos = end
+    }
+    parts.push(text.slice(pos))
+    return parts.join("")
   }
 
   /**
