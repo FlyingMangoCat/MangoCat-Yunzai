@@ -60,7 +60,7 @@ const readLogFile = function (root, versionCount = 4) {
               logs: []
             }
             temp.logs.push(lastLine)
-          } else if (/^\s{2,}\*/.test(line)) {
+          } else if (/^\s{1}\s+\*/.test(line)) {
             lastLine.logs.push(getLine(line))
           }
         }

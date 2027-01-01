@@ -160,7 +160,7 @@ const RULES = [
   },
   {
     id: "OBF-PACKER", family: "混淆", base: "MEDIUM", note: "疑似商用/自研混淆器",
-    re: /_0x[0-9a-fA-F]{4,}|jsjiami|javascript-obfuscator|obfuscator\.io|RC4|v8\.deserialize/g,
+    re: /_0x[0-9a-fA-F]{3}[0-9a-fA-F]+|jsjiami|javascript-obfuscator|obfuscator\.io|RC4|v8\.deserialize/g,
     fp: [],
     hint: "混淆本身不等于后门；需解码后确认是本地功能（签名/SDK/协议）还是后门载体",
   },
@@ -168,21 +168,21 @@ const RULES = [
   /* —— 硬编码凭据 —— */
   {
     id: "SEC-SK", family: "凭据", base: "HIGH", note: "疑似 OpenAI 类密钥",
-    re: /\bsk-[A-Za-z0-9_-]{16,}/g,
+    re: /\bsk-[A-Za-z0-9_-]{15}[A-Za-z0-9_-]+/g,
     scope: "match",
     fp: [/sk-(?:xxx|test|your|placeholder|example|123456|abcdef)/i, /sk-\.\.\./, /sk-\$\{/],
     hint: "排除占位符后，真实个人密钥属红线；第三方公开 API 标识通常合规",
   },
   {
     id: "SEC-ASSIGN", family: "凭据", base: "MEDIUM", note: "凭据变量硬编码赋值",
-    re: /(?:api[_-]?key|apikey|secret|token|password|passwd|cookie|bearer)\s*[:=]\s*['"][A-Za-z0-9_\-]{12,}['"]/gi,
+    re: /(?:api[_-]?key|apikey|secret|token|password|passwd|cookie|bearer)\s*[:=]\s*['"][A-Za-z0-9_\-]{11}[A-Za-z0-9_\-]+['"]/gi,
     scope: "match",
     fp: [/\$\{\{/, /process\.env/, /\b(?:xxx|your|placeholder|example|changeme|demo|test|null|none)\b/i],
     hint: "需人工区分：真实凭据 / 第三方公开标识 / 占位符 / 仅字段名",
   },
   {
     id: "SEC-AUTHZ", family: "凭据", base: "MEDIUM", note: "Authorization 头硬编码",
-    re: /Authorization\s*[:=]\s*['"][^'"\s]{12,}['"]/g,
+    re: /Authorization\s*[:=]\s*['"][^'"\s]{11}[^'"\s]+['"]/g,
     scope: "match",
     fp: [/\$\{\{/, /process\.env/, /Bearer\s+\$\{/],
     hint: "同上",
