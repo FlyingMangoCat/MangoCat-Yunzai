@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import canvas from "../lib/canvas.js"
+import canvas, { missingPackFromError } from "../lib/canvas.js"
 
 test("init: 底座初始化幂等且可用（@napi-rs/canvas 预编译包在位）", async () => {
   const ok1 = await canvas.init()
@@ -75,6 +75,25 @@ test("loadImage: 加载 PNG buffer 为 Image", async () => {
   assert.ok(img)
   assert.equal(img.width, 4)
   assert.equal(img.height, 4)
+})
+
+test("加载失败错误分类：缺依赖形态提取包名，非解析失败不误报缺少依赖", () => {
+  // 主包缺失（ERR_MODULE_NOT_FOUND，部署机日志里的形态）
+  const e1 = new Error("Cannot find package '@napi-rs/canvas' imported from /x/lib/canvas.js")
+  e1.code = "ERR_MODULE_NOT_FOUND"
+  e1.stack = `${e1.toString()}\n    at async loadCanvasPkg (file:///x/lib/canvas.js:69:16)`
+  assert.equal(missingPackFromError(e1), "@napi-rs/canvas")
+  // 平台预编译子包缺失：外层是 @napi-rs/canvas 的汇总错（无引号），真实说明符在 cause 链
+  const cause = new Error("Cannot find module '@napi-rs/canvas-linux-x64-gnu'")
+  cause.code = "MODULE_NOT_FOUND"
+  cause.stack = `${cause.toString()}\n    at require (node:internal/modules/cjs/loader:1)`
+  const e2 = new Error("Cannot find native binding. npm has a bug related to optional dependencies", { cause })
+  e2.stack = `${e2.toString()}\n    at Object.<anonymous> (file:///x/node_modules/@napi-rs/canvas/js-binding.js:440:9)`
+  assert.equal(missingPackFromError(e2), "@napi-rs/canvas-linux-x64-gnu")
+  // 绑定损坏等无引号线索的失败：返回 null，调用方只留通用告警不报"缺少依赖"
+  const e3 = new Error("Failed to load native binding")
+  e3.stack = `${e3.toString()}\n    at Object.<anonymous> (file:///x/node_modules/@napi-rs/canvas/js-binding.js:428:9)`
+  assert.equal(missingPackFromError(e3), null)
 })
 
 test("降级容错：available() 在底座就绪后为 true（加载失败路径由 loadCanvasPkg 内部兜底）", () => {
